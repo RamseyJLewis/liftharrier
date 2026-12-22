@@ -1,0 +1,11 @@
+const labels = Object.freeze({ ecommerce:'product page', saas:'SaaS landing page', content:'content page' });
+const metrics = Object.freeze({ conversion:'Conversion rate', engagement:'Engagement rate', lead:'Lead completion rate' });
+const approaches = Object.freeze({
+ clarity:[['Clarify the primary CTA','Replace generic CTA copy with a specific next step','clearer expectations may reduce uncertainty','low'],['Clarify the value proposition','Move a concise primary benefit above the CTA','better comprehension may strengthen intent','medium'],['Reduce competing actions','Make the primary action visually distinct from secondary links','clearer hierarchy may reduce decision friction','medium']],
+ trust:[['Place reassurance near the CTA','Test a concise, accurate reassurance statement near the action','relevant reassurance may reduce uncertainty','low'],['Surface transparent next steps','Explain what happens immediately after the action','predictability may reduce hesitation','low'],['Highlight verified proof','Test existing verified proof or policies near the action','credible evidence may strengthen confidence','medium']],
+ effort:[['Simplify the first step','Test removing a nonessential interaction','lower effort may reduce abandonment','medium'],['Improve form guidance','Add clear instructions and inline validation','clearer guidance may prevent avoidable errors','medium'],['Expose key information earlier','Move essential decision information before the action','earlier access may reduce unnecessary navigation','low']]
+});
+export function generateIdeas({context,goal,friction}) {
+ if(!Object.hasOwn(labels,context)||!Object.hasOwn(metrics,goal)||!Object.hasOwn(approaches,friction)) throw new Error('Choose a supported experiment brief.');
+ return approaches[friction].map(([title,variant,reason,effort],i)=>({id:i+1,title,hypothesis:'If we '+variant.charAt(0).toLowerCase()+variant.slice(1)+' on the '+labels[context]+', then '+metrics[goal].toLowerCase()+' may improve because '+reason+'.',control:'Existing experience (confirm in QA)',variant,primaryMetric:metrics[goal],effort,evidence:'Hypothesis only; validate with an authorized experiment.'}));
+}
