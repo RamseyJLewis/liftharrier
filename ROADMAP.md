@@ -32,3 +32,7 @@ Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browse
 - Add an unverified, deterministic experiment measurement plan to the approved local brief. Unique participant-level numerators, assigned-arm denominator, unspecified attribution window, guardrails, instrumentation QA, page-specific checks and decision planning. No invented events, measured lift, thresholds or observed data.
 - Local JSON schema v3 and Markdown review packet include the plan; the separate server mock remains v2 and is not deployed. Draft validation rejects altered/claimed-verified contracts and accessors. Approval/revoke/edit invalidates plan and exports together.
 - 17 local Node tests pass including all 27 synthetic briefs. Browser CI checks review packet, accordion, edit/revoke and mobile layout. Actual measurement/AI/provider and practitioner validation remain open. No paid model calls or capture.
+
+## Sprint 5 — Harrier CX precision design language
+- Owner-approved graphite/glacier identity, shared wing emblem, independent product accent and legible bright actions. Stats reports use light reading surfaces. No runtime imports, dependencies, telemetry, changes to statistical/rule/model logic, or vendor integrations.
+- Re-run unit, preview packaging and loopback browser checks; review screenshots and print where applicable. Existing private hosted versions remain unchanged until explicitly updated after review.
