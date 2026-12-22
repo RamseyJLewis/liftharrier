@@ -21,3 +21,9 @@ Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browse
 - [x] Mock-only TypeScript service scaffold, trusted authentication callback (not implemented authentication), bounded streamed bytes, per-principal/global fixed-window quotas, concurrency and cooperative timeout, sanitized errors. No listener, vendor or credentials.
 - [x] Local Node 24 suite: 13 passed, 0 failed; preview packaging verifies exact frontend allowlist and checksums.
 - [ ] Production authentication, persistent/distributed quotas, host request size/time caps, non-cooperative execution isolation, provider policy/spend limits, evaluation rubric and practitioner validation, browser accessibility evidence. Capture and paid services remain disabled.
+
+## Release checks — sprint 3
+- [x] Local Markdown practitioner packet export with a versioned six-item human review checklist per idea (18 unchecked criteria per packet). Test all 27 brief combinations; review status remains pending and no automated quality score or claim of lift is emitted.
+- [x] Fifteen local Node tests pass, including all previous mock boundary cases.
+- [x] Real-browser synthetic CI gate checks actual approval keyboard flow, generation, JSON/Markdown downloads, edit and revoke invalidation and mobile layout. Screenshots are review evidence only.
+- [ ] Review real-browser results and screenshots; have practitioners score an approved evaluation corpus for usefulness/feasibility and validate accuracy. Production auth, quotas, provider safety and spending controls remain open. No paid AI or capture.
