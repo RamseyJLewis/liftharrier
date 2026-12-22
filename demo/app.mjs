@@ -1,0 +1,6 @@
+import { generateIdeas } from './core.mjs';
+const $=id=>document.getElementById(id);
+let rows=[];
+const elt=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
+$('brief').addEventListener('submit',e=>{e.preventDefault();try{rows=generateIdeas({context:$('context').value,goal:$('goal').value,friction:$('friction').value});$('ideas').replaceChildren();for(const idea of rows){const card=document.createElement('article');card.className='result';card.append(elt('h3',idea.title),elt('p',idea.hypothesis),elt('p','Primary metric: '+idea.primaryMetric+' · Effort: '+idea.effort),elt('p','Variant: '+idea.variant));$('ideas').append(card);}$('status').textContent='Draft ideas generated locally.';$('export').disabled=false;}catch(err){rows=[];$('ideas').replaceChildren();$('export').disabled=true;$('status').textContent=err.message;}});
+$('export').addEventListener('click',()=>{if(!rows.length)return;const file=new Blob([JSON.stringify({schema:'harrier-ideate-draft/1',mode:'offline-template',ideas:rows},null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='ideateharrier-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='JSON export prepared.';});
