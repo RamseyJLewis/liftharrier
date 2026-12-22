@@ -27,3 +27,8 @@ Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browse
 - [x] Fifteen local Node tests pass, including all previous mock boundary cases.
 - [x] Real-browser synthetic CI gate checks actual approval keyboard flow, generation, JSON/Markdown downloads, edit and revoke invalidation and mobile layout. Screenshots are review evidence only.
 - [ ] Review real-browser results and screenshots; have practitioners score an approved evaluation corpus for usefulness/feasibility and validate accuracy. Production auth, quotas, provider safety and spending controls remain open. No paid AI or capture.
+
+## Sprint 4 — actionable measurement contract
+- Add an unverified, deterministic experiment measurement plan to the approved local brief. Unique participant-level numerators, assigned-arm denominator, unspecified attribution window, guardrails, instrumentation QA, page-specific checks and decision planning. No invented events, measured lift, thresholds or observed data.
+- Local JSON schema v3 and Markdown review packet include the plan; the separate server mock remains v2 and is not deployed. Draft validation rejects altered/claimed-verified contracts and accessors. Approval/revoke/edit invalidates plan and exports together.
+- 17 local Node tests pass including all 27 synthetic briefs. Browser CI checks review packet, accordion, edit/revoke and mobile layout. Actual measurement/AI/provider and practitioner validation remain open. No paid model calls or capture.

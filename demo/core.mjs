@@ -69,7 +69,37 @@ export function validateIdeas(raw,brief){
  if(new TextEncoder().encode(JSON.stringify(clean)).byteLength>MAX_RESPONSE_BYTES)throw Error('INVALID_PROVIDER_OUTPUT');
  return clean;
 }
+// Proposed measurement contract, never a claim of verified event coverage.
+// Numerators use unique randomized participants and a pre-specified window.
+export function measurementContract(value){
+ const {context,goal}=validateBrief(value);
+ const [primaryMetric,secondaryMetric]=metricMap[goal];
+ const numerator={
+  conversion:'Unique eligible randomized participants completing the pre-defined conversion event within the pre-specified window.',
+  engagement:'Unique eligible randomized participants completing the pre-defined qualifying engagement event within the pre-specified window.',
+  lead:'Unique eligible randomized participants completing the pre-defined successful lead submission within the pre-specified window.'
+ }[goal];
+ const secondaryNumerator=goal==='lead'?'Unique eligible randomized participants starting the designated form within the same defined window.':'Unique eligible randomized participants clicking the designated primary CTA within the same defined window.';
+ const contextCheck={
+  ecommerce:'Verify the selected action exists on the product page and that the success event is deduplicated across checkout/navigation.',
+  saas:'Verify the landing-page action and downstream success event; confirm eligibility and cross-page assignment continuity.',
+  content:'Verify the content-page action and that the qualifying event represents meaningful behavior rather than an automatic page load.'
+ }[context];
+ return {schema:'harrier-ideate-measurement/1',status:'proposed-unverified',primaryMetric,numerator,secondaryMetric,secondaryNumerator,
+  denominator:'All eligible randomized participants by assigned arm (intention-to-treat); define eligibility and assignment before launch.',
+  window:'Not selected. Pre-specify the follow-up/attribution window and consistent observation cutoff before launch.',
+  guardrails:'Select context-appropriate performance, error, abandonment and accessibility guardrails; set thresholds before launch.',
+  qa:'Verify assignment, stable identifiers in an authorized environment, event deduplication, missing events, consent and sample ratio; no actual event names are verified.',
+  contextCheck,decision:'Pre-specify baseline, minimum detectable effect, alpha, power, allocation and fixed horizon; review before launching.'};
+}
 export function localDraft(input){
  const envelope=validateApprovedBrief(input);
- return {schema:'harrier-ideate-draft/2',mode:'offline-template',brief:envelope.brief,ideas:validateIdeas(generateIdeas(envelope.brief),envelope.brief)};
+ return {schema:'harrier-ideate-draft/3',mode:'offline-template',brief:envelope.brief,measurement:measurementContract(envelope.brief),ideas:validateIdeas(generateIdeas(envelope.brief),envelope.brief)};
+}
+export function validateLocalDraft(value){
+ const d=strictRecord(value,['schema','mode','brief','measurement','ideas']);
+ if(d.schema!=='harrier-ideate-draft/3'||d.mode!=='offline-template')throw Error('INVALID_REVIEW_DRAFT');
+ const brief=validateBrief(d.brief),measurement=measurementContract(brief),provided=strictRecord(d.measurement,Object.keys(measurement));
+ for(const key of Object.keys(measurement))if(provided[key]!==measurement[key])throw Error('INVALID_MEASUREMENT_CONTRACT');
+ return {schema:d.schema,mode:d.mode,brief,measurement,ideas:validateIdeas(d.ideas,brief)};
 }

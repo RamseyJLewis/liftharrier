@@ -1,6 +1,6 @@
 // A local human-review artifact, not an automated evidence/quality score.
-import {validateBrief,validateIdeas} from './core.mjs';
-export const RUBRIC_VERSION='harrier-ideate-review/1';
+import {validateLocalDraft} from './core.mjs';
+export const RUBRIC_VERSION='harrier-ideate-review/2';
 export const CRITERIA=Object.freeze([
  'Confirm the selected friction is supported by authorized observations.',
  'Confirm the existing control and proposed variant are distinct and feasible.',
@@ -11,8 +11,7 @@ export const CRITERIA=Object.freeze([
 ]);
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
 export function reviewPacket(draft){
- if(!draft||draft.schema!=='harrier-ideate-draft/2'||draft.mode!=='offline-template')throw Error('INVALID_REVIEW_DRAFT');
- const brief=validateBrief(draft.brief),ideas=validateIdeas(draft.ideas,brief);
+ const {brief,ideas,measurement}=validateLocalDraft(draft);
  return [
  '# IdeateHarrier — Experiment review packet',
  '',
@@ -23,6 +22,18 @@ export function reviewPacket(draft){
  '- Page type: '+md(brief.context),
  '- Goal: '+md(brief.goal),
  '- Friction: '+md(brief.friction),
+ '',
+ '## Proposed measurement contract (unverified)',
+ '- Primary metric: '+md(measurement.primaryMetric),
+ '- Primary numerator: '+md(measurement.numerator),
+ '- Secondary metric: '+md(measurement.secondaryMetric),
+ '- Secondary numerator: '+md(measurement.secondaryNumerator),
+ '- Denominator: '+md(measurement.denominator),
+ '- Attribution window: '+md(measurement.window),
+ '- Guardrails: '+md(measurement.guardrails),
+ '- Instrumentation QA: '+md(measurement.qa),
+ '- Context check: '+md(measurement.contextCheck),
+ '- Decision plan: '+md(measurement.decision),
  '',
  ...ideas.flatMap(idea=>[
   '## '+md(idea.title),'',
