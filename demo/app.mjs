@@ -1,6 +1,21 @@
-import { generateIdeas } from './core.mjs';
+import {previewBrief,approveBrief,localDraft} from './core.mjs';
 const $=id=>document.getElementById(id);
-let rows=[];
+let preview=null,draft=null;
 const elt=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
-$('brief').addEventListener('submit',e=>{e.preventDefault();try{rows=generateIdeas({context:$('context').value,goal:$('goal').value,friction:$('friction').value});$('ideas').replaceChildren();for(const idea of rows){const card=document.createElement('article');card.className='result';card.append(elt('h3',idea.title),elt('p',idea.hypothesis),elt('p','Primary metric: '+idea.primaryMetric+' · Effort: '+idea.effort),elt('p','Variant: '+idea.variant));$('ideas').append(card);}$('status').textContent='Draft ideas generated locally.';$('export').disabled=false;}catch(err){rows=[];$('ideas').replaceChildren();$('export').disabled=true;$('status').textContent=err.message;}});
-$('export').addEventListener('click',()=>{if(!rows.length)return;const file=new Blob([JSON.stringify({schema:'harrier-ideate-draft/1',mode:'offline-template',ideas:rows},null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='ideateharrier-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='JSON export prepared.';});
+function invalidate(){
+ preview=null;draft=null;$('approved').checked=false;$('approved').disabled=true;$('generate').disabled=true;$('export').disabled=true;
+ $('previewOutput').textContent='Preview the selected brief first.';$('ideas').replaceChildren();$('status').textContent='';
+}
+$('brief').addEventListener('change',e=>{if(e.target.id!=='approved')invalidate();});
+$('preview').addEventListener('click',()=>{invalidate();try{
+ preview=previewBrief({context:$('context').value,goal:$('goal').value,friction:$('friction').value});
+ $('previewOutput').textContent=JSON.stringify(preview,null,2);$('approved').disabled=false;$('status').textContent='Only these synthetic choices will be used; nothing is transmitted.';
+ }catch{$('status').textContent='Choose a valid synthetic brief.';}});
+$('approved').addEventListener('change',()=>{$('generate').disabled=!preview||!$('approved').checked;draft=null;$('ideas').replaceChildren();$('export').disabled=true;});
+$('brief').addEventListener('submit',e=>{e.preventDefault();try{
+ draft=localDraft(approveBrief(preview,$('approved').checked));$('ideas').replaceChildren();
+ for(const idea of draft.ideas){const card=document.createElement('article');card.className='result';card.append(elt('h3',idea.title),elt('p',idea.hypothesis),elt('p','Control: '+idea.control),elt('p','Variant: '+idea.variant),elt('p','Primary: '+idea.primaryMetric+' · Secondary: '+idea.secondaryMetric+' · Effort: '+idea.effort),elt('p',idea.measurement),elt('p',idea.evidence+' '+idea.limitations));$('ideas').append(card);}
+ $('status').textContent='Template hypotheses generated locally; no AI call.';$('export').disabled=false;
+ }catch{draft=null;$('ideas').replaceChildren();$('export').disabled=true;$('status').textContent='Preview and approve valid synthetic inputs before generating.';}});
+$('export').addEventListener('click',()=>{if(!draft)return;const file=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='ideateharrier-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='JSON export prepared.';});
+invalidate();

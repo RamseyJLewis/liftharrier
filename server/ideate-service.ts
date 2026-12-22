@@ -1,0 +1,104 @@
+// Mock-only request boundary; not a running server or a production auth system.
+// The trusted runtime supplies authentication and enforces its own ingress/request limits.
+import { MAX_REQUEST_BYTES, validateApprovedBrief, validateIdeas, generateIdeas } from '../demo/core.mjs';
+
+type Brief = { context: string; goal: string; friction: string };
+type Config = {
+  authenticate: (request: Request) => string | null;
+  mock?: (brief: Brief, signal: AbortSignal) => unknown | Promise<unknown>;
+  now?: () => number;
+  timeoutMs?: number;
+  userLimit?: number;
+  globalLimit?: number;
+  concurrentLimit?: number;
+  principalLimit?: number;
+};
+const errors = {
+  METHOD_NOT_ALLOWED: 405, UNAUTHORIZED: 401, UNSUPPORTED_MEDIA: 415,
+  BODY_TOO_LARGE: 413, INVALID_REQUEST: 400, RATE_LIMITED: 429,
+  BUSY: 503, TIMEOUT: 504, MOCK_FAILED: 502, INVALID_MOCK_OUTPUT: 502
+} as const;
+type ErrorCode = keyof typeof errors;
+class Failure extends Error {
+  code: ErrorCode;
+  constructor(code: ErrorCode) { super(code); this.code = code; }
+}
+function response(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), { status, headers: {
+    'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff'
+  } });
+}
+function invalid(code: ErrorCode): Response { return response({error:code}, errors[code]); }
+async function readJson(request: Request, signal: AbortSignal): Promise<unknown> {
+  const length = request.headers.get('content-length');
+  if (length !== null && (!/^\d+$/.test(length) || Number(length) > MAX_REQUEST_BYTES)) throw new Failure('BODY_TOO_LARGE');
+  if (!request.body) throw new Failure('INVALID_REQUEST');
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(MAX_REQUEST_BYTES);
+  let used = 0;
+  const cancel = () => { void reader.cancel().catch(() => {}); };
+  signal.addEventListener('abort', cancel, {once:true});
+  try {
+    if (signal.aborted) throw new Failure('TIMEOUT');
+    while (true) {
+      const part = await reader.read();
+      if (signal.aborted) throw new Failure('TIMEOUT');
+      if (part.done) break;
+      if (part.value.byteLength + used > MAX_REQUEST_BYTES) throw new Failure('BODY_TOO_LARGE');
+      bytes.set(part.value, used); used += part.value.byteLength;
+    }
+    try { return JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes.subarray(0,used))); }
+    catch { throw new Failure('INVALID_REQUEST'); }
+  } finally {
+    signal.removeEventListener('abort', cancel);
+    cancel();
+    reader.releaseLock();
+  }
+}
+function boundedInt(value: number, min: number, max: number): number {
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw Error('INVALID_SERVICE_CONFIG');
+  return value;
+}
+export function createMockService({authenticate,mock=generateIdeas,now=Date.now,timeoutMs=2000,userLimit=5,globalLimit=30,concurrentLimit=2,principalLimit=100}: Config) {
+  if (typeof authenticate !== 'function' || typeof mock !== 'function' || typeof now !== 'function') throw Error('INVALID_SERVICE_CONFIG');
+  boundedInt(timeoutMs, 1, 10000); boundedInt(userLimit,1,100); boundedInt(globalLimit,1,1000);
+  boundedInt(concurrentLimit,1,10); boundedInt(principalLimit,1,1000);
+  const usage = new Map<string, number>();
+  let started = Number.NEGATIVE_INFINITY, globalUsage = 0, active = 0;
+  return async function handle(request: Request): Promise<Response> {
+    if (request.method !== 'POST') return invalid('METHOD_NOT_ALLOWED');
+    let principal: string | null;
+    try { principal = authenticate(request); } catch { return invalid('UNAUTHORIZED'); }
+    if (typeof principal !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(principal)) return invalid('UNAUTHORIZED');
+    if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return invalid('UNSUPPORTED_MEDIA');
+    const timestamp = now();
+    if (!Number.isFinite(timestamp)) return invalid('BUSY');
+    if (timestamp >= started + 60_000) { started=timestamp; globalUsage=0; usage.clear(); }
+    const count=usage.get(principal)??0;
+    if (globalUsage>=globalLimit || count>=userLimit || (!usage.has(principal)&&usage.size>=principalLimit)) return invalid('RATE_LIMITED');
+    if (active>=concurrentLimit) return invalid('BUSY');
+    usage.set(principal,count+1); globalUsage++; active++;
+    const controller=new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    const work = (async () => {
+      let input;
+      try { input=validateApprovedBrief(await readJson(request,controller.signal)); }
+      catch (error) { return invalid(error instanceof Failure ? error.code : 'INVALID_REQUEST'); }
+      if (controller.signal.aborted) return invalid('TIMEOUT');
+      let raw: unknown;
+      try { raw=await mock(input.brief,controller.signal); }
+      catch { return invalid('MOCK_FAILED'); }
+      if (controller.signal.aborted) return invalid('TIMEOUT');
+      try { return response({schema:'harrier-ideate-draft/2',mode:'server-mock',brief:input.brief,ideas:validateIdeas(raw,input.brief)}); }
+      catch { return invalid('INVALID_MOCK_OUTPUT'); }
+    })();
+    // A timed-out mock that ignores cancellation holds its slot until it truly settles.
+    // The host still needs isolation/quotas to handle synchronous or non-cooperative tasks.
+    const settled = work.then(result=>{active--;return result;},()=>{active--;return invalid('MOCK_FAILED');});
+    const deadline = new Promise<Response>(resolve=>{
+      timer=setTimeout(()=>{controller.abort();resolve(invalid('TIMEOUT'));},timeoutMs);
+    });
+    try { return await Promise.race([settled,deadline]); } finally { clearTimeout(timer!); }
+  };
+}

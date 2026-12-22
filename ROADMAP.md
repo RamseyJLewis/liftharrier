@@ -13,3 +13,11 @@ Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browse
 ## Acceptance
 - Unit tests for snapshot allowlist, schema, redaction, budgets, injection, malformed provider output and mock adapter. Browser tests with synthetic pages, no external requests, secret exposure or raw data in logs. Paid calls and deployment need explicit approval.
 - First draft: two Node test cases covering 27 fixture briefs and invalid options passed; real-browser launch blocked by missing Chromium binary. No model call, vendor contact or production validation performed.
+
+## Sprint 2 progress (2026-12-22)
+- [x] Static legacy inventory only; historical scripts include browser DOM inspection, local-storage interactions, direct provider requests and HTML insertion. No legacy script ran, and no real page, input value, cookie, identifier or key was captured.
+- [x] Version 1 three-enum synthetic request envelope, exact preview and explicit approval; browser rejects arbitrary input and invalidates approval on edit.
+- [x] Version 2 structured deterministic drafts and bounded output shape; test 27 brief combinations, duplicate candidates, unsupported metrics, obvious guarantee/markup/URL rejection and accessor rejection. Shape validation does not prove semantic correctness or prevent every unsupported claim in future model output.
+- [x] Mock-only TypeScript service scaffold, trusted authentication callback (not implemented authentication), bounded streamed bytes, per-principal/global fixed-window quotas, concurrency and cooperative timeout, sanitized errors. No listener, vendor or credentials.
+- [x] Local Node 24 suite: 13 passed, 0 failed; preview packaging verifies exact frontend allowlist and checksums.
+- [ ] Production authentication, persistent/distributed quotas, host request size/time caps, non-cooperative execution isolation, provider policy/spend limits, evaluation rubric and practitioner validation, browser accessibility evidence. Capture and paid services remain disabled.
