@@ -27,13 +27,13 @@ async function driverPort(child){
 }
 const axeSource=await readFile(new URL('../node_modules/axe-core/axe.min.js',import.meta.url),'utf8');
 const AXE_TAGS=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice'];
-export async function runBrowserChecks(checks){
+export async function runBrowserChecks(checks,build=buildPreview){
  const tmp=await mkdtemp(join(tmpdir(),'harrier-chrome-'));
  const preview=join(tmp,'preview'),downloads=join(tmp,'downloads');
  let server,driver,session,base;
  const requested=[];const captures=new Map();
  try{
-  await buildPreview(preview);await mkdir(downloads);
+  await build(preview);await mkdir(downloads);
   const files=new Set(await readdir(preview));
   server=createServer(async(req,res)=>{
    try{
@@ -106,6 +106,10 @@ export async function runBrowserChecks(checks){
    assert.ok(found.passes>0,'axe-core did not check anything');
    assert.deepEqual(found.problems,[],'Accessibility problems: '+state);
   };
+  const upload=async(selector,path)=>{
+   const element=await api('POST','/element',{using:'css selector',value:selector});
+   await api('POST','/element/'+Object.values(element)[0]+'/value',{text:path});
+  };
   const localOnly=async()=>{
    const resources=await evaluate('return performance.getEntriesByType("resource").map(r=>r.name);');
    assert.ok(resources.every(x=>x.startsWith(url)||x.startsWith('blob:'+url.slice(0,-1))),JSON.stringify(resources));
@@ -116,7 +120,7 @@ export async function runBrowserChecks(checks){
   await viewport(1280,900);await goto();
   assert.ok((await evaluate('return document.title')).includes('Harrier'));
   await layout(1280);
-  await checks({evaluate,click,set,read,disabled,hidden,count,viewport,layout,keyboard,focus,active,download,print,screenshot,cdp,goto,localOnly,accessible});
+  await checks({evaluate,click,set,read,disabled,hidden,count,viewport,layout,keyboard,focus,active,download,print,screenshot,cdp,goto,localOnly,accessible,upload});
   await localOnly();assert.ok(requested.includes('index.html'));
   if(process.env.BROWSER_EVIDENCE_DIR){const out=process.env.BROWSER_EVIDENCE_DIR;await mkdir(out);for(const [name,bytes] of captures){assert.match(name,/^[a-z0-9-]+\.(png|pdf)$/);await writeFile(join(out,name),bytes,{flag:'wx'});}}
   console.log('Synthetic real-browser checks passed: '+created.capabilities.browserVersion);

@@ -5,6 +5,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { buildCorpus } from '../evaluation/corpus.mjs';
 import { readWorksheet, reviewerGuide, worksheetCsv } from '../evaluation/worksheet.mjs';
+import { reviewPage } from '../evaluation/review-page.mjs';
 import { summarize } from '../evaluation/summary.mjs';
 
 const usage = 'Usage: evaluation.mjs build <core|full> <new-folder> | summarize <core|full> R1=<sheet.csv> [R2=<sheet.csv>]';
@@ -14,8 +15,9 @@ try {
     const corpus = buildCorpus(set), [folder] = rest;
     await mkdir(folder);
     await writeFile(join(folder, 'worksheet.csv'), worksheetCsv(corpus), { flag: 'wx' });
+    await writeFile(join(folder, 'review.html'), await reviewPage(corpus), { flag: 'wx' });
     await writeFile(join(folder, 'GUIDE.md'), reviewerGuide(corpus), { flag: 'wx' });
-    console.log('Wrote worksheet.csv and GUIDE.md with ' + corpus.entries.length + ' rows. Give each reviewer a separate copy.');
+    console.log('Wrote review.html with ' + corpus.entries.length + ' ideas. Send it to each reviewer. For a spreadsheet instead, send worksheet.csv and GUIDE.md.');
   } else if (command === 'summarize' && rest.length > 0) {
     const corpus = buildCorpus(set), reviews = new Map();
     for (const argument of rest) {

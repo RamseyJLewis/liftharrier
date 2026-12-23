@@ -67,3 +67,7 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 ## Sprint 11: automatic accessibility checks
 - [x] The browser check runs axe-core on the start and results states at desktop, 390 px and 320 px. Any violation or unresolved item fails CI.
 - [ ] Test with real screen readers. Automatic checks find only some problems.
+
+## Sprint 12: offline review page
+- [x] One HTML file for scoring ideas, with score definitions beside each choice, progress files and the same CSV output. Browser and accessibility checks in CI.
+- [ ] Two practitioners complete the core set.

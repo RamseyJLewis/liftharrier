@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { TEMPLATES } from '../demo/templates.mjs';
 import { CONTROLS } from '../evaluation/controls.mjs';
 import { buildCorpus } from '../evaluation/corpus.mjs';
 import { COLUMNS, parseCsv, readWorksheet, reviewerGuide, toCsv, worksheetCsv } from '../evaluation/worksheet.mjs';
+import { reviewPage } from '../evaluation/review-page.mjs';
 import { decide, summarize, weightedKappa } from '../evaluation/summary.mjs';
 
 const keys = RUBRIC.map(r => r.key), core = buildCorpus('core');
@@ -48,6 +50,18 @@ test('reviewer files do not reveal controls, templates or the split', () => {
   for (const r of RUBRIC) { assert.equal(r.anchors.length, 3); for (const a of r.anchors) assert.ok(guide.includes(a)); }
   // Reviewers need the measurement plan to score that dimension.
   for (const goal of GOALS) assert.ok(guide.includes(measurementContract({ context: 'saas', goal, friction: 'clarity', evidence: 'none' }).numerator));
+});
+
+test('review page is self-contained, runs only its own code and reveals nothing hidden', async () => {
+  const page = await reviewPage(core), sha = text => 'sha256-' + createHash('sha256').update(text).digest('base64');
+  assert.doesNotMatch(page, /\{\{[A-Z_]+\}\}/);
+  const style = /<style>([\s\S]*?)<\/style>/.exec(page)[1], script = /<script>([\s\S]*?)<\/script>/.exec(page)[1];
+  assert.ok(page.includes(`default-src 'none'; style-src '${sha(style)}'; script-src '${sha(script)}'`));
+  assert.doesNotMatch(page, /https?:|\bfetch\s*\(|XMLHttpRequest|localStorage|sessionStorage|innerHTML|<(?:link|img|iframe)\b/);
+  const data = JSON.parse(/id="data">([\s\S]*?)<\/script>/.exec(page)[1]);
+  assert.deepEqual(data.rows, core.entries.map(({ rowId, content }) => ({ rowId, content })));
+  // "reserve" and "control" are ordinary words, so check the exact hidden values instead.
+  for (const hidden of ['"flaw"', '"split"', '"kind"', '"group"', '"calibration"', '"reserve"', ...CONTROLS.map(c => c.id), ...Object.values(TEMPLATES).flat().map(t => t.id)]) assert.ok(!page.includes(hidden), hidden);
 });
 
 test('worksheet survives a spreadsheet round trip and rejects changed or incomplete content', () => {
@@ -108,6 +122,7 @@ test('command line builds, refuses to overwrite, and summarizes', async () => {
     const out = join(temp, 'review');
     execFileSync(process.execPath, [cli, 'build', 'core', out]);
     assert.equal(await readFile(join(out, 'worksheet.csv'), 'utf8'), worksheetCsv(core));
+    assert.equal(await readFile(join(out, 'review.html'), 'utf8'), await reviewPage(core));
     assert.equal(spawnSync(process.execPath, [cli, 'build', 'core', out]).status, 1);
     const blank = spawnSync(process.execPath, [cli, 'summarize', 'core', 'R1=' + join(out, 'worksheet.csv')], { encoding: 'utf8' });
     assert.equal(blank.status, 1);

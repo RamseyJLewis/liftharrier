@@ -1,45 +1,25 @@
 // CSV worksheets, so that a reviewer can use any spreadsheet. Everything stays on the local machine.
 import { GOALS, measurementContract } from '../demo/core.mjs';
 import { RUBRIC, RUBRIC_VERSION } from '../demo/rubric.mjs';
+import { parseCsv, toCsv } from './csv.mjs';
 
-const contentKeys = Object.freeze(['pageType', 'goal', 'suspectedFriction', 'title', 'hypothesis', 'control', 'variant', 'primaryMetric', 'secondaryMetric', 'effort', 'confirmFirst', 'guardrail']);
+export { parseCsv, toCsv };
+
+export const contentKeys = Object.freeze(['pageType', 'goal', 'suspectedFriction', 'title', 'hypothesis', 'control', 'variant', 'primaryMetric', 'secondaryMetric', 'effort', 'confirmFirst', 'guardrail']);
 const scoreKeys = Object.freeze(RUBRIC.map(x => x.key));
 export const COLUMNS = Object.freeze(['rowId', ...contentKeys, ...scoreKeys, 'notes']);
-const MAX_CSV = 1_000_000;
-
-const quote = value => '"' + String(value).replaceAll('"', '""') + '"';
-export const toCsv = rows => rows.map(row => row.map(quote).join(',')).join('\r\n') + '\r\n';
-
-export function parseCsv(text) {
-  if (typeof text !== 'string' || text.length > MAX_CSV) throw Error('INVALID_CSV');
-  const source = text.replace(/^\uFEFF/, ''), rows = [];
-  let row = [], cell = '', quoted = false, closed = false;
-  const endCell = () => { row.push(cell); cell = ''; closed = false; };
-  const endRow = () => { endCell(); rows.push(row); row = []; };
-  for (let i = 0; i < source.length; i++) {
-    const c = source[i];
-    if (quoted) {
-      if (c !== '"') cell += c;
-      else if (source[i + 1] === '"') { cell += '"'; i++; }
-      else { quoted = false; closed = true; }
-    } else if (c === ',') endCell();
-    else if (c === '\n' || c === '\r') { if (c === '\r' && source[i + 1] === '\n') i++; endRow(); }
-    else if (c === '"' && cell === '' && !closed) quoted = true;
-    else if (c === '"' || closed) throw Error('INVALID_CSV');
-    else cell += c;
-  }
-  if (quoted) throw Error('INVALID_CSV');
-  if (cell !== '' || row.length || closed) endRow();
-  return rows.filter(r => r.some(x => x !== ''));
-}
-
 export function worksheetCsv(corpus) {
   return toCsv([COLUMNS, ...corpus.entries.map(e => [e.rowId, ...contentKeys.map(k => e.content[k]), ...scoreKeys.map(() => ''), ''])]);
 }
 
+const plan = goal => measurementContract({ context: 'saas', goal, friction: 'clarity', evidence: 'none' });
+const shared = plan(GOALS[0]);
+const sharedKeys = ['denominator', 'secondaryUse', 'exposure', 'window', 'decision'];
+
+// The same plan text for the guide and the review page.
+export const measurementNotes = goal => ['Success: ' + plan(goal).numerator, 'Guardrails: ' + plan(goal).guardrails, ...sharedKeys.map(k => shared[k])];
+
 export function reviewerGuide(corpus) {
-  const plan = goal => measurementContract({ context: 'saas', goal, friction: 'clarity', evidence: 'none' });
-  const shared = plan(GOALS[0]);
   return [
     '# LiftHarrier evaluation guide', '',
     'Rubric: ' + RUBRIC_VERSION + '. Set: ' + corpus.set + ' (' + corpus.entries.length + ' rows).', '',
@@ -48,7 +28,7 @@ export function reviewerGuide(corpus) {
     'Do not enter names, client details or real page data in the notes.', '',
     ...RUBRIC.flatMap(r => ['## ' + r.key, r.question, ...r.anchors.map((a, score) => '- ' + score + ': ' + a), '']),
     '## Measurement plan to use for the measurement score', '',
-    ...['denominator', 'secondaryUse', 'exposure', 'window', 'decision'].map(k => '- ' + shared[k]), '',
+    ...sharedKeys.map(k => '- ' + shared[k]), '',
     ...GOALS.flatMap(goal => ['### Goal: ' + goal, '- Success: ' + plan(goal).numerator, '- Guardrails: ' + plan(goal).guardrails, ''])
   ].join('\n');
 }

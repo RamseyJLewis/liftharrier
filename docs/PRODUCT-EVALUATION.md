@@ -2,11 +2,13 @@
 Status: synthetic development tool, not release approval. No person has scored the set yet.
 
 ## Run a review
-1. `node scripts/evaluation.mjs build core review-1` writes `worksheet.csv` and `GUIDE.md`. `core` has 39 rows: each of the 33 templates once, plus 6 controls. `full` has 87 rows: all 81 ideas plus 6 controls.
-2. Give at least two experiment practitioners separate copies. They score alone, in any spreadsheet, and save as comma-separated CSV.
+1. `node scripts/evaluation.mjs build core review-1` writes `review.html`, plus `worksheet.csv` and `GUIDE.md` for anyone who prefers a spreadsheet. `core` has 39 ideas: each of the 33 templates once, plus 6 controls. `full` has 87: all 81 ideas plus 6 controls.
+2. Send `review.html` to at least two experiment practitioners. They open it in a browser, score alone, and send back the finished CSV. Spreadsheet users save as comma-separated CSV.
 3. `node scripts/evaluation.mjs summarize core R1=first.csv R2=second.csv` checks both sheets and prints the summary. Use reviewer numbers, not names.
 
 The build is deterministic. A sheet made from older templates or with edited idea text is rejected.
+
+The review page is one file with no network access. It stores nothing, so a reviewer saves a progress file to continue later. Its security policy allows only its own script and style.
 
 ## How it works
 - **One rubric.** The review packet and the worksheet use `demo/rubric.mjs`. Every dimension says what earns 0, 1 and 2.
