@@ -36,3 +36,7 @@ Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browse
 ## Sprint 5 — Harrier CX precision design language
 - Owner-approved graphite/glacier identity, shared wing emblem, independent product accent and legible bright actions. Stats reports use light reading surfaces. No runtime imports, dependencies, telemetry, changes to statistical/rule/model logic, or vendor integrations.
 - Re-run unit, preview packaging and loopback browser checks; review screenshots and print where applicable. Existing private hosted versions remain unchanged until explicitly updated after review.
+
+
+## Sprint 6 — schema alignment and evaluation readiness
+Mock-only service now returns draft v3 with a trusted unverified measurement contract, retaining the distinct server-mock mode. Tests cover parity for all 27 briefs, rejected mock override and sanitized clock failure. Added 81-row unscored human evaluation corpus, [rubric and production gates](docs/PRODUCT-EVALUATION.md). Local suite: 21 passed; actual human review, production auth/quota/provider isolation/cost control and browser assistive validation remain open. No server deployed, remote capture or paid call.
