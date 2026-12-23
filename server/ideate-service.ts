@@ -1,8 +1,8 @@
 // Mock-only request boundary; not a running server or a production auth system.
 // The trusted runtime supplies authentication and enforces its own ingress/request limits.
-import { MAX_REQUEST_BYTES, validateApprovedBrief, validateIdeas, generateIdeas, measurementContract } from '../demo/core.mjs';
+import { MAX_REQUEST_BYTES, validateApprovedBrief, assembleProposals, templateProposals, measurementContract, DRAFT_SCHEMA } from '../demo/core.mjs';
 
-type Brief = { context: string; goal: string; friction: string };
+type Brief = { context: string; goal: string; friction: string; evidence: string };
 type Config = {
   authenticate: (request: Request) => string | null;
   mock?: (brief: Brief, signal: AbortSignal) => unknown | Promise<unknown>;
@@ -60,7 +60,7 @@ function boundedInt(value: number, min: number, max: number): number {
   if (!Number.isSafeInteger(value) || value < min || value > max) throw Error('INVALID_SERVICE_CONFIG');
   return value;
 }
-export function createMockService({authenticate,mock=generateIdeas,now=Date.now,timeoutMs=2000,userLimit=5,globalLimit=30,concurrentLimit=2,principalLimit=100}: Config) {
+export function createMockService({authenticate,mock=templateProposals,now=Date.now,timeoutMs=2000,userLimit=5,globalLimit=30,concurrentLimit=2,principalLimit=100}: Config) {
   if (typeof authenticate !== 'function' || typeof mock !== 'function' || typeof now !== 'function') throw Error('INVALID_SERVICE_CONFIG');
   boundedInt(timeoutMs, 1, 10000); boundedInt(userLimit,1,100); boundedInt(globalLimit,1,1000);
   boundedInt(concurrentLimit,1,10); boundedInt(principalLimit,1,1000);
@@ -91,7 +91,7 @@ export function createMockService({authenticate,mock=generateIdeas,now=Date.now,
       try { raw=await mock(input.brief,controller.signal); }
       catch { return invalid('MOCK_FAILED'); }
       if (controller.signal.aborted) return invalid('TIMEOUT');
-      try { return response({schema:'harrier-ideate-draft/3',mode:'server-mock',brief:input.brief,measurement:measurementContract(input.brief),ideas:validateIdeas(raw,input.brief)}); }
+      try { return response({schema:DRAFT_SCHEMA,mode:'server-mock',brief:input.brief,measurement:measurementContract(input.brief),ideas:assembleProposals(raw,input.brief)}); }
       catch { return invalid('INVALID_MOCK_OUTPUT'); }
     })();
     // A timed-out mock that ignores cancellation holds its slot until it truly settles.

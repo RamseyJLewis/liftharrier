@@ -27,3 +27,10 @@ details pre{margin-top:10px}
 .hx-product-title{display:flex;align-items:center;gap:12px;min-width:0}
 .hx-product-mark{display:block;width:48px;height:48px;flex-shrink:0}
 @media(max-width:400px){.hx-product-mark{width:40px;height:40px}.hx-product-title{gap:9px}}
+
+/* Hypothesis facts and form help. */
+.help{margin-top:6px;font-size:13px;color:var(--dim)}
+.facts{display:grid;grid-template-columns:minmax(0,9rem) minmax(0,1fr);gap:6px 14px;margin:12px 0;font-size:14px}
+.facts dt{color:var(--ice);font-weight:600}
+.facts dd{margin:0;color:var(--mist);overflow-wrap:anywhere}
+@media(max-width:480px){.facts{grid-template-columns:minmax(0,1fr);gap:2px}.facts dd{margin-bottom:8px}}

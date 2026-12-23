@@ -12,7 +12,7 @@ export const RUBRIC=Object.freeze([
 export function buildEvaluationCorpus(){
  const entries=[];
  for(const context of ['ecommerce','saas','content'])for(const goal of ['conversion','engagement','lead'])for(const friction of ['clarity','trust','effort']){
-  const brief={context,goal,friction};
+  const brief={context,goal,friction,evidence:'none'};
   const d=localDraft(approveBrief(previewBrief(brief),true));
   for(const idea of d.ideas)entries.push({
    id:[context,goal,friction,idea.id].join('/'),brief:{...brief},idea,measurement:d.measurement,

@@ -47,7 +47,9 @@ export async function runBrowserChecks(checks){
   server.listen(0,'127.0.0.1');await once(server,'listening');
   const url='http://127.0.0.1:'+server.address().port+'/';
   // Let ChromeDriver select an ephemeral port; its default listener is local only.
-  driver=spawn(process.env.CHROMEDRIVER_BIN||(process.env.CHROMEWEBDRIVER?join(process.env.CHROMEWEBDRIVER,'chromedriver'):'chromedriver'),['--port=0','--allowed-ips=127.0.0.1'],{stdio:['ignore','pipe','pipe'],env:{...process.env,HTTP_PROXY:'',HTTPS_PROXY:'',ALL_PROXY:'',http_proxy:'',https_proxy:'',all_proxy:'',NO_PROXY:'127.0.0.1,localhost',no_proxy:'127.0.0.1,localhost'}});
+  // Hosts without IPv6 report port 0 instead, so CHROMEDRIVER_PORT can name a free port there.
+  const requestedPort=process.env.CHROMEDRIVER_PORT??'0';assert.match(requestedPort,/^\d{1,5}$/);
+  driver=spawn(process.env.CHROMEDRIVER_BIN||(process.env.CHROMEWEBDRIVER?join(process.env.CHROMEWEBDRIVER,'chromedriver'):'chromedriver'),['--port='+requestedPort,'--allowed-ips=127.0.0.1'],{stdio:['ignore','pipe','pipe'],env:{...process.env,HTTP_PROXY:'',HTTPS_PROXY:'',ALL_PROXY:'',http_proxy:'',https_proxy:'',all_proxy:'',NO_PROXY:'127.0.0.1,localhost',no_proxy:'127.0.0.1,localhost'}});
   let port=await driverPort(driver);base='http://127.0.0.1:'+port;
   driver.stdout.resume();driver.stderr.resume();
   async function cmd(method,path,body){

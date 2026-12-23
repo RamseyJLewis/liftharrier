@@ -1,105 +1,236 @@
 // Synthetic, consent-previewed inputs only. No arbitrary page text or identifiers.
-const labels=Object.freeze({ecommerce:'product page',saas:'SaaS landing page',content:'content page'});
-const metricMap=Object.freeze({
- conversion:Object.freeze(['Conversion rate','Primary CTA click rate']),
- engagement:Object.freeze(['Engagement rate','Primary CTA click rate']),
- lead:Object.freeze(['Lead completion rate','Form start rate'])
+import { selectTemplates, effortRank } from './templates.mjs';
+import { textProblems, nearDuplicate } from './text-policy.mjs';
+
+const pageLabels = Object.freeze({ ecommerce: 'product page', saas: 'SaaS landing page', content: 'content page' });
+const metricMap = Object.freeze({
+  conversion: Object.freeze(['Conversion rate', 'Primary CTA click rate']),
+  engagement: Object.freeze(['Engagement rate', 'Primary CTA click rate']),
+  lead: Object.freeze(['Lead completion rate', 'Form start rate'])
 });
-const approaches=Object.freeze({
- clarity:[['Clarify the primary CTA','Replace generic CTA copy with a specific next step','clearer expectations may reduce uncertainty','low'],['Clarify the value proposition','Move a concise primary benefit above the CTA','better comprehension may strengthen intent','medium'],['Reduce competing actions','Make the primary action visually distinct from secondary links','clearer hierarchy may reduce decision friction','medium']],
- trust:[['Place reassurance near the CTA','Test a concise, accurate reassurance statement near the action','relevant reassurance may reduce uncertainty','low'],['Surface transparent next steps','Explain what happens immediately after the action','predictability may reduce hesitation','low'],['Highlight verified proof','Test existing verified proof or policies near the action','credible evidence may strengthen confidence','medium']],
- effort:[['Simplify the first step','Test removing a nonessential interaction','lower effort may reduce abandonment','medium'],['Improve form guidance','Add clear instructions and inline validation','clearer guidance may prevent avoidable errors','medium'],['Expose key information earlier','Move essential decision information before the action','earlier access may reduce unnecessary navigation','low']]
+const frictionLabels = Object.freeze({
+  clarity: 'Unclear primary call to action',
+  trust: 'Insufficient reassurance',
+  effort: 'High interaction effort'
 });
-const evidence='Hypothesis only; validate with an authorized experiment.';
-const limits='Synthetic brief; no observed conversion or customer data. Confirm the element exists and pre-specify measurement, sample size and decision rule.';
-const briefKeys=['context','goal','friction'];
-export const MAX_REQUEST_BYTES=2048;
-export const MAX_RESPONSE_BYTES=12_288;
-function strictRecord(value,keys){
- if(!value||typeof value!=='object'||Array.isArray(value)||![Object.prototype,null].includes(Object.getPrototypeOf(value)))throw Error('INVALID_SCHEMA');
- const d=Object.getOwnPropertyDescriptors(value),actual=Reflect.ownKeys(d);
- if(actual.length!==keys.length||actual.some(k=>typeof k!=='string'||!keys.includes(k)||!Object.hasOwn(d[k],'value')||!d[k].enumerable))throw Error('INVALID_SCHEMA');
- return Object.fromEntries(actual.map(k=>[k,d[k].value]));
+
+// What the person says they already hold. LiftHarrier never sees or checks that evidence.
+const evidenceLevels = Object.freeze({
+  none: Object.freeze({
+    label: 'No evidence yet', action: 'gather-evidence-first',
+    nextStep: 'Collect authorized evidence that this friction exists before committing build effort.'
+  }),
+  qualitative: Object.freeze({
+    label: 'Qualitative evidence', action: 'quantify-then-plan',
+    nextStep: 'Measure how many eligible participants meet this friction, then plan the experiment.'
+  }),
+  analytics: Object.freeze({
+    label: 'Analytics evidence', action: 'confirm-cause-then-plan',
+    nextStep: 'Check the cause with qualitative review, because analytics show where a problem occurs but not why.'
+  }),
+  'prior-test': Object.freeze({
+    label: 'Earlier experiment', action: 'plan-confirmatory-test',
+    nextStep: 'Compare the earlier population, change and metric with this one, then plan a new confirmatory experiment.'
+  })
+});
+
+export const BRIEF_SCHEMA = 'harrier-ideate-brief/2';
+export const DRAFT_SCHEMA = 'harrier-ideate-draft/4';
+export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/2';
+export const CONTEXTS = Object.freeze(Object.keys(pageLabels));
+export const GOALS = Object.freeze(Object.keys(metricMap));
+export const FRICTIONS = Object.freeze(Object.keys(frictionLabels));
+export const EVIDENCE_LEVELS = Object.freeze(Object.keys(evidenceLevels));
+export const MAX_REQUEST_BYTES = 2048;
+export const MAX_RESPONSE_BYTES = 16_384;
+
+const evidenceStatement = 'Hypothesis only; validate with an authorized experiment.';
+const limitations = 'No page, customer or conversion data was observed. Confirm the element exists and pre-specify measurement, sample size and decision rule.';
+
+function strictRecord(value, keys, code = 'INVALID_SCHEMA') {
+  if (!value || typeof value !== 'object' || Array.isArray(value) || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) throw Error(code);
+  const descriptors = Object.getOwnPropertyDescriptors(value), actual = Reflect.ownKeys(descriptors);
+  if (actual.length !== keys.length || actual.some(k => typeof k !== 'string' || !keys.includes(k) || !Object.hasOwn(descriptors[k], 'value') || !descriptors[k].enumerable)) throw Error(code);
+  return Object.fromEntries(actual.map(k => [k, descriptors[k].value]));
 }
-export function validateBrief(value){
- const b=strictRecord(value,briefKeys);
- if(typeof b.context!=='string'||typeof b.goal!=='string'||typeof b.friction!=='string'||!Object.hasOwn(labels,b.context)||!Object.hasOwn(metricMap,b.goal)||!Object.hasOwn(approaches,b.friction))throw Error('INVALID_BRIEF');
- return {context:b.context,goal:b.goal,friction:b.friction};
+
+function strictTriple(value, code) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length !== 3) throw Error(code);
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  if (Reflect.ownKeys(descriptors).length !== 4) throw Error(code);
+  return [0, 1, 2].map(i => {
+    if (!descriptors[i] || !Object.hasOwn(descriptors[i], 'value')) throw Error(code);
+    return descriptors[i].value;
+  });
 }
-export function previewBrief(input){return {schema:'harrier-ideate-brief/1',source:'synthetic-fixture',brief:validateBrief(input)};}
-export function approveBrief(preview,approved){
- const b=strictRecord(preview,['schema','source','brief']);
- if(approved!==true||b.schema!=='harrier-ideate-brief/1'||b.source!=='synthetic-fixture')throw Error('APPROVAL_REQUIRED');
- return {...previewBrief(b.brief),approved:true};
+
+export function validateBrief(value) {
+  const b = strictRecord(value, ['context', 'goal', 'friction', 'evidence']);
+  if (!CONTEXTS.includes(b.context) || !GOALS.includes(b.goal) || !FRICTIONS.includes(b.friction) || !EVIDENCE_LEVELS.includes(b.evidence)) throw Error('INVALID_BRIEF');
+  return { context: b.context, goal: b.goal, friction: b.friction, evidence: b.evidence };
 }
-export function validateApprovedBrief(input){
- const b=strictRecord(input,['schema','source','brief','approved']);
- return approveBrief({schema:b.schema,source:b.source,brief:b.brief},b.approved);
+
+export function previewBrief(input) {
+  return { schema: BRIEF_SCHEMA, source: 'synthetic-fixture', brief: validateBrief(input) };
 }
-export function generateIdeas(value){
- const {context,goal,friction}=validateBrief(value);
- const [primaryMetric,secondaryMetric]=metricMap[goal];
- return approaches[friction].map(([title,variant,rationale,effort],i)=>({
-  id:i+1,title,hypothesis:'If we '+variant.charAt(0).toLowerCase()+variant.slice(1)+' on the '+labels[context]+', then '+primaryMetric.toLowerCase()+' may improve because '+rationale+'.',
-  control:'Existing experience (confirm in QA)',variant,primaryMetric,secondaryMetric,effort,rationale,
-  measurement:'Measure the pre-specified primary metric per randomized eligible participant; define denominator and guardrails before launch.',
-  evidence,limitations:limits
- }));
+
+export function approveBrief(preview, approved) {
+  const b = strictRecord(preview, ['schema', 'source', 'brief']);
+  if (approved !== true || b.schema !== BRIEF_SCHEMA || b.source !== 'synthetic-fixture') throw Error('APPROVAL_REQUIRED');
+  return { ...previewBrief(b.brief), approved: true };
 }
-const ideaKeys=['id','title','hypothesis','control','variant','primaryMetric','secondaryMetric','effort','rationale','measurement','evidence','limitations'];
-function safeText(value,max){
- // Output remains untrusted text and must be rendered with textContent; this is a bounded shape/evidence check, not semantic proof.
- return typeof value==='string'&&value.trim()===value&&value.length>0&&value.length<=max&&!/[\u0000-\u001f\u007f<>]/u.test(value)&&!/https?:|\bguaranteed\b|\bwill win\b|\bproved lift\b|\b\d+(?:\.\d+)?\s*%\s*(?:lift|increase|uplift)\b/i.test(value);
+
+export function validateApprovedBrief(input) {
+  const b = strictRecord(input, ['schema', 'source', 'brief', 'approved']);
+  return approveBrief({ schema: b.schema, source: b.source, brief: b.brief }, b.approved);
 }
-export function validateIdeas(raw,brief){
- const b=validateBrief(brief),[primary,secondary]=metricMap[b.goal];
- if(!Array.isArray(raw)||Object.getPrototypeOf(raw)!==Array.prototype||raw.length!==3)throw Error('INVALID_PROVIDER_OUTPUT');
- const descriptors=Object.getOwnPropertyDescriptors(raw);
- if(Reflect.ownKeys(descriptors).length!==4)throw Error('INVALID_PROVIDER_OUTPUT');
- const seen=new Set();
- const clean=Array.from({length:3},(_,i)=>{
-  const d=descriptors[i];if(!d||!Object.hasOwn(d,'value'))throw Error('INVALID_PROVIDER_OUTPUT');
-  const o=strictRecord(d.value,ideaKeys);
-  if(o.id!==i+1||o.primaryMetric!==primary||o.secondaryMetric!==secondary||!['low','medium','high'].includes(o.effort)||o.evidence!==evidence||o.limitations!==limits)throw Error('INVALID_PROVIDER_OUTPUT');
-  for(const k of ['title','hypothesis','control','variant','rationale','measurement'])if(!safeText(o[k],k==='title'?100:450))throw Error('INVALID_PROVIDER_OUTPUT');
-  if(!o.hypothesis.startsWith('If we ')||!o.hypothesis.includes(' may improve because '))throw Error('INVALID_PROVIDER_OUTPUT');
-  for(const k of ['title','variant']){const key=k+':'+o[k].toLocaleLowerCase('en-US');if(seen.has(key))throw Error('INVALID_PROVIDER_OUTPUT');seen.add(key);}
-  return Object.fromEntries(ideaKeys.map(k=>[k,o[k]]));
- });
- if(new TextEncoder().encode(JSON.stringify(clean)).byteLength>MAX_RESPONSE_BYTES)throw Error('INVALID_PROVIDER_OUTPUT');
- return clean;
+
+// A proposal is the only part of a hypothesis that a template or a future model may author.
+// Metrics, evidence status, ordering and next steps are always added by trusted code below.
+export const PROPOSAL_LIMITS = Object.freeze({ title: 100, variant: 300, rationale: 300, requires: 200, guardrail: 200 });
+const proposalKeys = Object.freeze([...Object.keys(PROPOSAL_LIMITS), 'effort']);
+
+export function validateProposals(raw) {
+  const code = 'INVALID_PROPOSAL';
+  const clean = strictTriple(raw, code).map(item => {
+    const p = strictRecord(item, proposalKeys, code);
+    if (!['low', 'medium', 'high'].includes(p.effort)) throw Error(code);
+    for (const [key, max] of Object.entries(PROPOSAL_LIMITS)) if (textProblems(p[key], max).length) throw Error(code);
+    if (!/\b(?:may|might|could)\b/.test(p.rationale) || /\d/.test(p.rationale)) throw Error(code);
+    return Object.fromEntries(proposalKeys.map(k => [k, p[k]]));
+  });
+  for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+    for (const key of ['title', 'variant']) if (nearDuplicate(clean[a][key], clean[b][key])) throw Error(code);
+  }
+  return clean;
 }
+
+const lowerFirst = s => s.charAt(0).toLowerCase() + s.slice(1);
+const trimStop = s => s.replace(/\.$/, '');
+
+function assemble(brief, items, authoredBy) {
+  const [primaryMetric, secondaryMetric] = metricMap[brief.goal];
+  const evidence = evidenceLevels[brief.evidence];
+  return items
+    .map((item, index) => ({ ...item, index }))
+    .sort((a, b) => effortRank(a.proposal.effort) - effortRank(b.proposal.effort) || a.index - b.index)
+    .map(({ proposal: p, templateId }, i) => ({
+      id: i + 1,
+      title: p.title,
+      hypothesis: 'If we ' + lowerFirst(trimStop(p.variant)) + ' on the ' + pageLabels[brief.context] + ', then ' + primaryMetric.toLowerCase() + ' may improve because ' + lowerFirst(trimStop(p.rationale)) + '.',
+      control: 'Existing experience (confirm in QA)',
+      variant: p.variant,
+      primaryMetric,
+      secondaryMetric,
+      effort: p.effort,
+      rationale: p.rationale,
+      priority: {
+        order: i + 1,
+        basis: 'Ordered by estimated effort only. Expected impact is unknown, so confirm the order with evidence and local cost.'
+      },
+      attribution: {
+        authoredBy,
+        templateId,
+        friction: { value: brief.friction, source: 'selected-in-brief' },
+        evidence: { level: brief.evidence, source: 'self-reported', inspected: false },
+        rationale: 'assumption',
+        notObserved: ['page element', 'participant behavior', 'baseline rate']
+      },
+      experiment: {
+        design: 'Two arms, one isolated change, participant-level randomization.',
+        prerequisite: p.requires,
+        guardrail: p.guardrail,
+        action: evidence.action,
+        nextStep: evidence.nextStep,
+        ifNotSupported: 'Do not roll out on this result. Report an inconclusive result as inconclusive and record what was learned.'
+      },
+      evidence: evidenceStatement,
+      limitations
+    }));
+}
+
+// Combine untrusted proposals with trusted fields. Templates are not accepted here:
+// text from outside this file can never be labeled as template-authored.
+export function assembleProposals(raw, brief) {
+  const b = validateBrief(brief);
+  const ideas = assemble(b, validateProposals(raw).map(proposal => ({ proposal, templateId: null })), 'external-proposal');
+  if (new TextEncoder().encode(JSON.stringify(ideas)).byteLength > MAX_RESPONSE_BYTES) throw Error('INVALID_PROPOSAL');
+  return ideas;
+}
+
+export function templateProposals(value) {
+  return selectTemplates(validateBrief(value)).map(x => Object.fromEntries(proposalKeys.map(k => [k, x[k]])));
+}
+
+export function generateIdeas(value) {
+  const brief = validateBrief(value), templates = selectTemplates(brief);
+  const proposals = validateProposals(templateProposals(brief));
+  return assemble(brief, proposals.map((proposal, i) => ({ proposal, templateId: templates[i].id })), 'template');
+}
+
 // Proposed measurement contract, never a claim of verified event coverage.
 // Numerators use unique randomized participants and a pre-specified window.
-export function measurementContract(value){
- const {context,goal}=validateBrief(value);
- const [primaryMetric,secondaryMetric]=metricMap[goal];
- const numerator={
-  conversion:'Unique eligible randomized participants completing the pre-defined conversion event within the pre-specified window.',
-  engagement:'Unique eligible randomized participants completing the pre-defined qualifying engagement event within the pre-specified window.',
-  lead:'Unique eligible randomized participants completing the pre-defined successful lead submission within the pre-specified window.'
- }[goal];
- const secondaryNumerator=goal==='lead'?'Unique eligible randomized participants starting the designated form within the same defined window.':'Unique eligible randomized participants clicking the designated primary CTA within the same defined window.';
- const contextCheck={
-  ecommerce:'Verify the selected action exists on the product page and that the success event is deduplicated across checkout/navigation.',
-  saas:'Verify the landing-page action and downstream success event; confirm eligibility and cross-page assignment continuity.',
-  content:'Verify the content-page action and that the qualifying event represents meaningful behavior rather than an automatic page load.'
- }[context];
- return {schema:'harrier-ideate-measurement/1',status:'proposed-unverified',primaryMetric,numerator,secondaryMetric,secondaryNumerator,
-  denominator:'All eligible randomized participants by assigned arm (intention-to-treat); define eligibility and assignment before launch.',
-  window:'Not selected. Pre-specify the follow-up/attribution window and consistent observation cutoff before launch.',
-  guardrails:'Select context-appropriate performance, error, abandonment and accessibility guardrails; set thresholds before launch.',
-  qa:'Verify assignment, stable identifiers in an authorized environment, event deduplication, missing events, consent and sample ratio; no actual event names are verified.',
-  contextCheck,decision:'Pre-specify baseline, minimum detectable effect, alpha, power, allocation and fixed horizon; review before launching.'};
+export function measurementContract(value) {
+  const { context, goal } = validateBrief(value);
+  const [primaryMetric, secondaryMetric] = metricMap[goal];
+  const event = {
+    conversion: 'completing the pre-defined conversion event',
+    engagement: 'completing the pre-defined qualifying engagement event',
+    lead: 'completing the pre-defined successful lead submission'
+  }[goal];
+  const secondaryEvent = goal === 'lead' ? 'starting the designated form' : 'clicking the designated primary CTA';
+  return {
+    schema: MEASUREMENT_SCHEMA,
+    status: 'proposed-unverified',
+    primaryMetric,
+    numerator: 'Unique eligible randomized participants ' + event + ' within the pre-specified window.',
+    secondaryMetric,
+    secondaryNumerator: 'Unique eligible randomized participants ' + secondaryEvent + ' within the same defined window.',
+    secondaryUse: 'Diagnostic only. A change in the secondary metric does not replace the primary decision.',
+    denominator: 'All eligible randomized participants by assigned arm (intention-to-treat); define eligibility and assignment before launch.',
+    comparability: 'This is a per-participant rate. Analytics tools often report a session-based rate under the same name, so do not reuse that rate as the baseline.',
+    exposure: 'If many assigned participants never reach the changed element, the measured effect is diluted. Define an arm-independent trigger before launch, or plan for the dilution.',
+    window: 'Not selected. Pre-specify the follow-up/attribution window and consistent observation cutoff before launch.',
+    guardrails: {
+      conversion: 'Include order or sign-up quality such as cancellations and refunds, plus performance, errors and accessibility; set thresholds before launch.',
+      engagement: 'Include exits, complaints and the business outcome that engagement is meant to support, plus performance and accessibility; set thresholds before launch.',
+      lead: 'Include the proportion of leads that are valid and relevant, plus performance, errors and accessibility; set thresholds before launch.'
+    }[goal],
+    qa: 'Verify assignment, stable identifiers in an authorized environment, event deduplication, missing events, consent and sample ratio; no actual event names are verified.',
+    contextCheck: {
+      ecommerce: 'Verify the selected action exists on the product page and that the success event is deduplicated across checkout/navigation.',
+      saas: 'Verify the landing-page action and downstream success event; confirm eligibility and cross-page assignment continuity.',
+      content: 'Verify the content-page action and that the qualifying event represents meaningful behavior rather than an automatic page load.'
+    }[context],
+    decision: 'Pre-specify baseline, minimum detectable effect, alpha, power, allocation and fixed horizon; do not stop early because an interim result looks favorable.',
+    multiplicity: 'Test one hypothesis at a time, or plan a multiple-comparison correction before running several against the same metric.'
+  };
 }
-export function localDraft(input){
- const envelope=validateApprovedBrief(input);
- return {schema:'harrier-ideate-draft/3',mode:'offline-template',brief:envelope.brief,measurement:measurementContract(envelope.brief),ideas:validateIdeas(generateIdeas(envelope.brief),envelope.brief)};
+
+export function localDraft(input) {
+  const { brief } = validateApprovedBrief(input);
+  return { schema: DRAFT_SCHEMA, mode: 'offline-template', brief, measurement: measurementContract(brief), ideas: generateIdeas(brief) };
 }
-export function validateLocalDraft(value){
- const d=strictRecord(value,['schema','mode','brief','measurement','ideas']);
- if(d.schema!=='harrier-ideate-draft/3'||d.mode!=='offline-template')throw Error('INVALID_REVIEW_DRAFT');
- const brief=validateBrief(d.brief),measurement=measurementContract(brief),provided=strictRecord(d.measurement,Object.keys(measurement));
- for(const key of Object.keys(measurement))if(provided[key]!==measurement[key])throw Error('INVALID_MEASUREMENT_CONTRACT');
- return {schema:d.schema,mode:d.mode,brief,measurement,ideas:validateIdeas(d.ideas,brief)};
+
+// Structural equality that never runs accessors and rejects anything that is not plain JSON data.
+function sameData(actual, expected) {
+  if (expected === null || typeof expected !== 'object') return actual === expected;
+  if (!actual || typeof actual !== 'object' || Array.isArray(actual) !== Array.isArray(expected)) return false;
+  if (![Object.prototype, null, Array.prototype].includes(Object.getPrototypeOf(actual))) return false;
+  const a = Object.getOwnPropertyDescriptors(actual), e = Object.getOwnPropertyDescriptors(expected);
+  const keys = Reflect.ownKeys(a);
+  return keys.length === Reflect.ownKeys(e).length && keys.every(k => Object.hasOwn(e, k) && Object.hasOwn(a[k], 'value') && a[k].enumerable === e[k].enumerable && sameData(a[k].value, e[k].value));
 }
+
+// An offline-template draft is deterministic, so any difference means the text was changed elsewhere.
+export function validateLocalDraft(value) {
+  const d = strictRecord(value, ['schema', 'mode', 'brief', 'measurement', 'ideas']);
+  if (d.schema !== DRAFT_SCHEMA || d.mode !== 'offline-template') throw Error('INVALID_REVIEW_DRAFT');
+  const expected = localDraft(approveBrief(previewBrief(d.brief), true));
+  if (!sameData(d.measurement, expected.measurement)) throw Error('INVALID_MEASUREMENT_CONTRACT');
+  if (!sameData(d.ideas, expected.ideas)) throw Error('INVALID_REVIEW_DRAFT');
+  return expected;
+}
+
+export const describeEvidence = level => evidenceLevels[level].label;
+export const describeFriction = friction => frictionLabels[friction];

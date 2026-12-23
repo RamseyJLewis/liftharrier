@@ -40,3 +40,12 @@ Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browse
 
 ## Sprint 6 — schema alignment and evaluation readiness
 Mock-only service now returns draft v3 with a trusted unverified measurement contract, retaining the distinct server-mock mode. Tests cover parity for all 27 briefs, rejected mock override and sanitized clock failure. Added 81-row unscored human evaluation corpus, [rubric and production gates](docs/PRODUCT-EVALUATION.md). Local suite: 21 passed; actual human review, production auth/quota/provider isolation/cost control and browser assistive validation remain open. No server deployed, remote capture or paid call.
+
+## Sprint 7: proposal boundary, evidence attribution and prioritization
+- [x] Independent review of PR #2 at `c8f487b`. The shape-only validator accepted 16 of 16 hostile or contradictory probes, and the 81 corpus rows held only 9 distinct ideas.
+- [x] Narrow proposal contract. Hypothesis sentence, metrics, measurement, evidence status, order and next step are assembled by trusted code. Brief schema v2, draft schema v4, measurement schema v2.
+- [x] 33 templates tagged by page type and goal, replacing 9. Form templates appear only for lead goals.
+- [x] Self-reported evidence level changes the recommended next step. Order is by estimated effort and states that impact is unknown.
+- [x] An `offline-template` draft must match the template text exactly, so text written elsewhere cannot be exported as template text.
+- [ ] Independent review, practitioner scoring, assistive-technology testing. No provider, capture, deployment or cost in this sprint.
+

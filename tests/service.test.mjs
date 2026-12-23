@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockService } from '../server/ideate-service.ts';
-import { approveBrief, previewBrief, generateIdeas, MAX_REQUEST_BYTES, localDraft, validateLocalDraft } from '../demo/core.mjs';
-const brief={context:'saas',goal:'lead',friction:'clarity'};
+import { approveBrief, previewBrief, assembleProposals, templateProposals, MAX_REQUEST_BYTES, localDraft, validateLocalDraft } from '../demo/core.mjs';
+const brief={context:'saas',goal:'lead',friction:'clarity',evidence:'none'};
 const approved=approveBrief(previewBrief(brief),true);
 // This is ONLY the synthetic test authentication stub, not production authentication.
 const auth=request=>request.headers.get('authorization')==='fixture-a'?'a':request.headers.get('authorization')==='fixture-b'?'b':null;
@@ -11,7 +11,7 @@ const service=(opts={})=>createMockService({authenticate:auth,...opts});
 const code=async(res,status,error)=>{assert.equal(res.status,status);assert.deepEqual(await res.json(),{error});assert.equal(res.headers.get('cache-control'),'no-store');};
 test('authorized mock returns only validated structured text, not evidence or live AI',async()=>{
  const result=await service()(request());assert.equal(result.status,200);const body=await result.json();
- assert.equal(body.schema,'harrier-ideate-draft/3');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,brief);assert.deepEqual(body.ideas,generateIdeas(brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
+ assert.equal(body.schema,'harrier-ideate-draft/4');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,brief);assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
  assert.equal(result.headers.get('cache-control'),'no-store');
 });
 test('auth, method, content type and approved schema fail closed before mock invocation',async()=>{
@@ -41,7 +41,7 @@ test('provider exceptions and invalid output return sanitized codes',async()=>{
 });
 test('timeout holds concurrency slot until uncooperative mock actually settles',async()=>{
  let finish;let started;const entered=new Promise(r=>{started=r;});let signal;
- const handle=service({timeoutMs:20,concurrentLimit:1,mock:(b,s)=>{signal=s;started();return new Promise(r=>{finish=()=>r(generateIdeas(b));});}});
+ const handle=service({timeoutMs:20,concurrentLimit:1,mock:(b,s)=>{signal=s;started();return new Promise(r=>{finish=()=>r(templateProposals(b));});}});
  const first=handle(request());await entered;
  await code(await handle(request(undefined,'fixture-b')),503,'BUSY');await code(await first,504,'TIMEOUT');assert.equal(signal.aborted,true);
  await code(await handle(request(undefined,'fixture-b')),503,'BUSY');finish();await new Promise(r=>setImmediate(r));
@@ -58,15 +58,18 @@ test('slow body is cancelled at deadline, without invoking a mock',async()=>{
 test('all 27 mock briefs align with local v3 without impersonating local mode',async()=>{
  const handle=service({globalLimit:40,userLimit:40});
  for(const context of ['ecommerce','saas','content'])for(const goal of ['conversion','engagement','lead'])for(const friction of ['clarity','trust','effort']){
-  const input=approveBrief(previewBrief({context,goal,friction}),true);
+  const input=approveBrief(previewBrief({context,goal,friction,evidence:'none'}),true);
   const r=await handle(request(JSON.stringify(input)));assert.equal(r.status,200);
   const remote=await r.json(),local=localDraft(input);
-  assert.deepEqual(remote,{...local,mode:'server-mock'});
+  // Server text comes from outside the template code, so it must not claim template authorship.
+  assert.ok(remote.ideas.every(x=>x.attribution.authoredBy==='external-proposal'&&x.attribution.templateId===null));
+  const unattributed=d=>({...d,mode:'',ideas:d.ideas.map(x=>({...x,attribution:null}))});
+  assert.deepEqual(unattributed(remote),unattributed(local));
   assert.equal(remote.measurement.status,'proposed-unverified');
   assert.throws(()=>validateLocalDraft(remote));
  }
 });
 test('mock cannot override measurement/evidence and clock failure is sanitized',async()=>{
- await code(await service({mock:b=>({ideas:generateIdeas(b),measurement:{status:'verified'}})})(request()),502,'INVALID_MOCK_OUTPUT');
+ await code(await service({mock:b=>({ideas:templateProposals(b),measurement:{status:'verified'}})})(request()),502,'INVALID_MOCK_OUTPUT');
  await code(await service({now:()=>{throw Error('private clock failure');}})(request()),503,'BUSY');
 });
