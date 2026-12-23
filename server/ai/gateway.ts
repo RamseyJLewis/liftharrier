@@ -57,17 +57,28 @@ export function createGateway({ provider, ledger, isEnabled, now = Date.now, max
     const report = (outcome: GatewayEvent['outcome']) => {
       try { onEvent?.({ provider: provider.id, promptVersion: request.promptVersion, outcome, reservedMicros: reserved, chargedMicros: charged }); } catch { /* reporting must not change the result */ }
     };
-    const run = async () => {
+    const stopReason = (): 'DISABLED' | 'TIMEOUT' | null => {
       let enabled = false;
       try { enabled = isEnabled() === true; } catch { /* stays stopped */ }
-      if (halted || !enabled) throw new GatewayError('DISABLED');
-      if (signal.aborted) throw new GatewayError('TIMEOUT');
+      return halted || !enabled ? 'DISABLED' : signal.aborted ? 'TIMEOUT' : null;
+    };
+    const run = async () => {
+      const blocked = stopReason();
+      if (blocked) throw new GatewayError(blocked);
       if (reserved > maxCallMicros) throw new GatewayError('BUDGET_EXCEEDED');
       let reservation: string | null;
       try { reservation = await ledger.reserve({ principal, micros: reserved, at: now() }); } catch { throw new GatewayError('DISABLED'); }
       if (reservation === null) throw new GatewayError('BUDGET_EXCEEDED');
-      // From here the full reservation stays charged unless the provider reports valid usage.
       charged = reserved;
+      // Things can change while the ledger answers, so check again right before the call.
+      // There is no await between this check and the provider call.
+      const stopped = stopReason();
+      if (stopped) {
+        // No call was made, so release the reservation. If that fails, it stays charged.
+        try { await ledger.settle(reservation, 0); charged = 0; } catch { halted = true; }
+        throw new GatewayError(stopped);
+      }
+      // From here the full reservation stays charged unless the provider reports valid usage.
       let result: ModelResult;
       // Exactly one attempt. A retry could charge twice for one request.
       try { result = await provider.generate(request, signal); } catch { throw new GatewayError(signal.aborted ? 'TIMEOUT' : 'PROVIDER_FAILED'); }
