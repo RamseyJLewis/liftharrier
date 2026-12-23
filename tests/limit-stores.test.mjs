@@ -160,6 +160,14 @@ test('a locked file refuses instead of allowing', async () => {
   assert.ok(await store.ledger.reserve({ principal: 'a', micros: 1, at }));
 });
 
+test('a process can start while another one is writing', async () => {
+  const path = newPath(), store = open({ path }), blocker = new DatabaseSync(path);
+  await store.ledger.reserve({ principal: 'a', micros: 1, at });
+  blocker.exec('BEGIN IMMEDIATE');
+  try { assert.equal(open({ path }).ledger.totals(at).day, 1); }
+  finally { blocker.exec('ROLLBACK'); blocker.close(); }
+});
+
 test('the limits file and its side files are private, and an unsafe file or folder is refused', async () => {
   const home = join(temp, 'private');
   await mkdir(home, { mode: 0o700 });
