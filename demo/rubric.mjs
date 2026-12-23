@@ -12,7 +12,7 @@ export const RUBRIC = Object.freeze([
   },
   {
     key: 'mechanism', question: 'Is the reason specific enough to be wrong?',
-    anchors: ['The reason is circular, or claims a result as fact.', 'A reason is given, but the named sign to check would not count against it.', 'The reason is specific, and the named sign could fail to support it.']
+    anchors: ['The reason is circular, or claims a result as fact.', 'A reason is given, but the named sign to check would not count against it, or only follows from the change itself.', 'The reason is specific, and the named sign could fail to support it.']
   },
   {
     key: 'feasibility', question: 'Is it one isolated change that a team could build?',

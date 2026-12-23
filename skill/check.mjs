@@ -61,12 +61,12 @@ function render(brief, ideas) {
       '## ' + i.priority.order + '. ' + escape(i.title), '', escape(i.hypothesis), '',
       '- Metrics: ' + i.primaryMetric + ' (primary), ' + i.secondaryMetric + ' (diagnostic)',
       '- Estimated effort: ' + i.effort, '- Confirm first: ' + escape(i.experiment.prerequisite),
-      '- Check the reason: ' + escape(describeReasonCheck(i.experiment.reasonCheck)) + '. ' + i.experiment.reasonCheck.use,
+      '- Check the reason: ' + escape(describeReasonCheck(i.experiment.reasonCheck)) + '. Proposed and not verified.',
       '- Guardrail: ' + escape(i.experiment.guardrail), '- Next step: ' + i.experiment.nextStep, ''
     ]),
     ideas[0].priority.basis, '',
     '## Measurement plan (proposed, unverified)', '',
-    ...['numerator', 'denominator', 'comparability', 'exposure', 'window', 'guardrails', 'qa', 'contextCheck', 'decision', 'multiplicity'].map(k => '- ' + m[k]), '',
+    ...['numerator', 'denominator', 'comparability', 'exposure', 'window', 'guardrails', 'qa', 'contextCheck', 'decision', 'reasonCheck', 'multiplicity'].map(k => '- ' + m[k]), '',
     ideas[0].limitations
   ].join('\n');
 }

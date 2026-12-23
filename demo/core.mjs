@@ -36,7 +36,7 @@ const evidenceLevels = Object.freeze({
 
 export const BRIEF_SCHEMA = 'harrier-ideate-brief/3';
 export const DRAFT_SCHEMA = 'harrier-ideate-draft/6';
-export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/2';
+export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/3';
 export const CONTEXTS = Object.freeze(Object.keys(pageLabels));
 export const GOALS = Object.freeze(Object.keys(metricMap));
 export const FRICTIONS = Object.freeze(Object.keys(frictionLabels));
@@ -45,7 +45,6 @@ export const MAX_REQUEST_BYTES = 2048;
 export const MAX_RESPONSE_BYTES = 16_384;
 
 const evidenceStatement = 'Hypothesis only; validate with an authorized experiment.';
-const reasonCheckUse = 'Diagnostic only. Count it the same way for all assigned participants in both arms. If it does not move as expected, the reason is not supported, even if the primary metric improves.';
 const limitations = 'No page, customer or conversion data was observed. Confirm the element exists and pre-specify measurement, sample size and decision rule.';
 
 function strictRecord(value, keys, code = 'INVALID_SCHEMA') {
@@ -152,7 +151,7 @@ function assemble(brief, items, authoredBy) {
         design: 'Two arms, one isolated change, participant-level randomization.',
         prerequisite: p.requires,
         guardrail: p.guardrail,
-        reasonCheck: { signal: p.reasonSignal, expected: p.reasonDirection, use: reasonCheckUse },
+        reasonCheck: { signal: p.reasonSignal, expected: p.reasonDirection, status: 'proposed-unverified' },
         action: evidence.action,
         nextStep: evidence.nextStep,
         ifNotSupported: 'Do not roll out on this result. Report an inconclusive result as inconclusive and record what was learned.'
@@ -218,6 +217,7 @@ export function measurementContract(value) {
       content: 'Verify the content-page action and that the qualifying event represents meaningful behavior rather than an automatic page load.'
     }[context],
     decision: 'Pre-specify baseline, minimum detectable effect, alpha, power, allocation and fixed horizon; do not stop early because an interim result looks favorable.',
+    reasonCheck: 'Each sign to check a reason is a proposal: the event or survey it needs is unverified and may not exist. Define it before launch, the same way in both arms, and count every assigned participant. Ask a survey at the same moment in both arms, and report how many did not answer. A move in the expected direction fits the reason but does not prove it. Without that move, the reason is not supported, even if the primary metric improves.',
     multiplicity: 'Test one hypothesis at a time, or plan a multiple-comparison correction before running several against the same metric.'
   };
 }

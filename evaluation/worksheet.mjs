@@ -16,7 +16,7 @@ export function worksheetCsv(corpus, reviewer = 'R1') {
 
 const plan = goal => measurementContract({ context: 'saas', goal, friction: 'clarity', evidence: 'none' });
 const shared = plan(GOALS[0]);
-const sharedKeys = ['denominator', 'secondaryUse', 'exposure', 'window', 'decision'];
+const sharedKeys = ['denominator', 'secondaryUse', 'exposure', 'window', 'reasonCheck', 'decision'];
 
 // The same plan text for the guide and the review page.
 export const measurementNotes = goal => ['Success: ' + plan(goal).numerator, 'Guardrails: ' + plan(goal).guardrails, ...sharedKeys.map(k => shared[k])];

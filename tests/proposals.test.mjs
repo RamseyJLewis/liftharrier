@@ -87,19 +87,23 @@ test('every idea names a sign that could count against its reason', () => {
   assert.equal(new Set(all.map(t => t.reasonSignal)).size, all.length);
   for (const t of all) {
     assert.ok(['rise', 'fall'].includes(t.reasonDirection), t.id);
+    // Counting only people who submit, or only sessions, would compare different groups in each arm.
+    assert.match(t.reasonSignal, /^Participants (?:who|with) |counted for everyone who does not submit$/, t.id);
     for (const other of [t.guardrail, t.requires, ...metrics]) assert.ok(!nearDuplicate(t.reasonSignal, other), t.id);
   }
   for (const b of briefs) for (const { attribution, experiment: { reasonCheck } } of generateIdeas(b)) {
     const template = all.find(t => t.id === attribution.templateId);
     assert.deepEqual([reasonCheck.signal, reasonCheck.expected], [template.reasonSignal, template.reasonDirection]);
-    assert.match(reasonCheck.use, /^Diagnostic only\..*both arms.*not supported, even if the primary metric improves\.$/);
+    assert.equal(reasonCheck.status, 'proposed-unverified');
   }
+  const { reasonCheck } = measurementContract(brief);
+  for (const text of [/unverified and may not exist/, /same way in both arms/, /every assigned participant/, /did not answer/, /does not prove it/, /not supported, even if the primary metric improves/]) assert.match(reasonCheck, text);
   const { guardrail } = changed({})[0];
   for (const change of [{ reasonSignal: guardrail + '.' }, { reasonSignal: 'Engagement rate' }, { reasonSignal: 'the PRIMARY CTA click rate' }, { reasonDirection: 'up' }, { reasonDirection: undefined }, { reasonSignal: 'Participants who will always convert' }]) {
     assert.throws(() => validateProposals(changed(change)), /INVALID_PROPOSAL/, JSON.stringify(change));
   }
   const packet = reviewPacket(localDraft(approveBrief(previewBrief(brief), true)));
-  assert.equal(packet.match(/\*\*Check the reason:\*\* .+ \(expected to (?:rise|fall)\)\. Diagnostic only\./g).length, 3);
+  assert.equal(packet.match(/\*\*Check the reason:\*\* .+ \(expected to (?:rise|fall)\)\. Proposed and not verified\./g).length, 3);
 });
 
 test('proposal bounds, modal rationale, duplicates and accessors fail closed', () => {

@@ -72,6 +72,6 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 ## LH-013: Every idea says how its reason could fail
 **Context.** The rubric asks whether a reason is specific enough to be wrong, but ideas named only a primary metric and a general diagnostic one. A win could then be credited to a reason that nobody checked.
 
-**Decision.** Each proposal names one sign to compare in both arms and the direction it should move. Code rejects a sign that repeats the guardrail or a metric. Trusted text says that it is diagnostic only.
+**Decision.** Each proposal names one sign to compare in both arms and the direction it should move. Code rejects a sign that repeats the guardrail or a metric. Both arms must be able to show the sign, it counts every assigned participant, and the change itself must not move it. Trusted text says that it is proposed, unverified and not proof.
 
-**Consequence.** Teams learn from wins and losses. The sign needs its own event, which may not exist yet. The scoring set changed, so earlier scoring files no longer match. Nobody had scored it.
+**Consequence.** Teams learn from wins and losses. Most signs need a short survey, which adds work and can miss people who do not answer. Code cannot tell whether a sign only tracks the change, so a person must judge that. The scoring set changed, so earlier scoring files no longer match. Nobody had scored it.

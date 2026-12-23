@@ -5,7 +5,7 @@ let preview=null,draft=null;
 const elt=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
 function hideMeasurement(){$('measurementPlan').hidden=true;$('measurementPlan').open=false;$('measurementFields').replaceChildren();}
 function showMeasurement(m){
- const rows=[['Primary metric',m.primaryMetric],['Primary numerator',m.numerator],['Secondary metric',m.secondaryMetric],['Secondary numerator',m.secondaryNumerator],['Secondary metric use',m.secondaryUse],['Denominator',m.denominator],['Comparability',m.comparability],['Exposure',m.exposure],['Attribution window',m.window],['Guardrails',m.guardrails],['Instrumentation QA',m.qa],['Context check',m.contextCheck],['Decision plan',m.decision],['Multiple hypotheses',m.multiplicity]];
+ const rows=[['Primary metric',m.primaryMetric],['Primary numerator',m.numerator],['Secondary metric',m.secondaryMetric],['Secondary numerator',m.secondaryNumerator],['Secondary metric use',m.secondaryUse],['Denominator',m.denominator],['Comparability',m.comparability],['Exposure',m.exposure],['Attribution window',m.window],['Guardrails',m.guardrails],['Instrumentation QA',m.qa],['Context check',m.contextCheck],['Decision plan',m.decision],['Checking the reason',m.reasonCheck],['Multiple hypotheses',m.multiplicity]];
  $('measurementFields').replaceChildren(...rows.flatMap(([label,value])=>[elt('dt',label),elt('dd',value)]));
  $('measurementPlan').hidden=false;
 }
@@ -14,7 +14,7 @@ function ideaCard(idea){
  const heading=elt('h3',idea.priority.order+'. '+idea.title);heading.id='idea-'+idea.id;card.setAttribute('aria-labelledby',heading.id);
  const list=document.createElement('dl');list.className='facts';
  const rows=[['Variant',idea.variant],['Control',idea.control],['Metrics',idea.primaryMetric+' (primary), '+idea.secondaryMetric+' (diagnostic)'],['Estimated effort',idea.effort],
-  ['Confirm first',idea.experiment.prerequisite],...(idea.attribution.elements.length?[['On the page',idea.attribution.elements.map(e=>e.name+' ('+(e.status==='stated-by-author'?'you said it is there':'not confirmed')+')').join(', ')]]:[]),['Check the reason',describeReasonCheck(idea.experiment.reasonCheck)+'. '+idea.experiment.reasonCheck.use],['Guardrail',idea.experiment.guardrail],['Next step',idea.experiment.nextStep],
+  ['Confirm first',idea.experiment.prerequisite],...(idea.attribution.elements.length?[['On the page',idea.attribution.elements.map(e=>e.name+' ('+(e.status==='stated-by-author'?'you said it is there':'not confirmed')+')').join(', ')]]:[]),['Check the reason',describeReasonCheck(idea.experiment.reasonCheck)+'. Proposed and not verified.'],['Guardrail',idea.experiment.guardrail],['Next step',idea.experiment.nextStep],
   ['Based on','Template '+idea.attribution.templateId+' and the friction you selected. The rationale is an assumption. Not observed: '+idea.attribution.notObserved.join(', ')+'.']];
  list.append(...rows.flatMap(([label,value])=>[elt('dt',label),elt('dd',value)]));
  card.append(heading,elt('p',idea.hypothesis),list,elt('p',idea.evidence+' '+idea.limitations));

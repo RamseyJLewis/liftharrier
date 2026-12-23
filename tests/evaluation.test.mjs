@@ -10,7 +10,7 @@ import { GOALS, measurementContract } from '../demo/core.mjs';
 import { RUBRIC } from '../demo/rubric.mjs';
 import { TEMPLATES } from '../demo/templates.mjs';
 import { CONTROLS } from '../evaluation/controls.mjs';
-import { buildCorpus } from '../evaluation/corpus.mjs';
+import { basisOf, buildCorpus } from '../evaluation/corpus.mjs';
 import { COLUMNS, parseCsv, readWorksheet, reviewerGuide, toCsv, worksheetCsv } from '../evaluation/worksheet.mjs';
 import { sameFields } from '../evaluation/csv.mjs';
 import { orderFor } from '../evaluation/order.mjs';
@@ -141,6 +141,13 @@ test('paired reviewers get opposite orders of the same ideas', () => {
   assert.throws(() => orderFor(core.entries, 'Jane'), /INVALID_REVIEWER/);
   // Any copy can be summarized, whatever its order.
   assert.deepEqual([...readWorksheet(sheet(core), core).keys()], ids('R1'));
+});
+
+test('a sheet scored with another rubric or measurement plan is rejected', () => {
+  const other = buildCorpus('core', basisOf(RUBRIC.slice(1), [])), contents = c => c.entries.map(e => JSON.stringify(e.content)).sort();
+  assert.deepEqual(contents(other), contents(core));
+  assert.notEqual(other.digest, core.digest);
+  assert.throws(() => readWorksheet(sheet(other), core), /CONTENT_CHANGED/);
 });
 
 test('weighted kappa matches hand-worked values', () => {

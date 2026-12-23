@@ -88,4 +88,5 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 
 ## Sprint 16: reasons that can fail
 - [x] All 33 templates and 6 controls name a sign that would support the reason, with a direction. The same rule applies to model and agent proposals.
-- [ ] Practitioners judge whether each sign is measurable and separates the reason from other causes.
+- [x] Review fixes: signs that only tracked the change, repeated the main outcome or left out participants were replaced. Every sign is marked as proposed and unverified.
+- [ ] A practitioner who will not score the set judges the 33 signs. Then the set is frozen.
