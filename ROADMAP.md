@@ -76,3 +76,7 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] The author says which relevant elements exist. Ideas that need a missing element are left out, confirmed elements favor ideas, and fewer than three ideas can be returned. Brief schema v3 and draft schema v5.
 - [x] With nothing stated, the ideas and the evaluation worksheet are the same as before.
 - [ ] Any page capture still needs its own privacy and security review.
+
+## Sprint 14: durable limits
+- [x] Quota, budget and automatic stop survive a restart and are shared by processes on one machine. Tests cover four competing processes, a killed process, a locked file and a stop after restart.
+- [ ] A store shared by several machines, chosen with the hosting design. Provider-side limits and all other provider gates remain open.

@@ -54,3 +54,10 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Ask the author about a short, fixed list of elements, limited to those that affect the current brief. Anything not stated is unknown. Missing elements remove ideas, and confirmed ones favor ideas. No free text, address or page content is accepted.
 
 **Consequence.** Ideas fit better without any capture. The answers are the author's word, so every output says that nothing was inspected. A brief can return fewer than three ideas.
+
+## LH-011: Durable limits in SQLite first
+**Context.** The in-memory limits reset on restart, so a crash loop could spend the budget repeatedly.
+
+**Decision.** Add one SQLite store for quota, budget and the automatic stop, and one set of tests that every store must pass. Choose the hosted store when hosting is approved.
+
+**Consequence.** Restart and multi-process safety are tested now, without a new package or a cloud service. Several machines still need a shared store.

@@ -5,6 +5,8 @@ import type { BudgetLedger } from './budget.ts';
 import { GatewayError, boundedInt } from './contract.ts';
 import type { Brief, GatewayCode, ModelRequest, ModelResult, Provider } from './contract.ts';
 import { buildRequest } from './prompt.ts';
+import { createMemoryStop } from './stop.ts';
+import type { StopReason, StopSwitch } from './stop.ts';
 
 const MAX_OUTPUT_BYTES = 12_288;
 const REQUEST_OVERHEAD_TOKENS = 512;
@@ -17,6 +19,8 @@ export type GatewayConfig = Readonly<{
   ledger: BudgetLedger;
   // Emergency stop, read before every call. Anything except true stops new calls.
   isEnabled: () => boolean;
+  // Tripped by the gateway itself. Share it so that a restart or second process stays stopped.
+  stop?: StopSwitch;
   now?: () => number;
   maxOutputTokens?: number;
   maxCallMicros?: number;
@@ -43,7 +47,7 @@ function parseProposals(text: unknown): unknown {
   } catch { throw new GatewayError('INVALID_OUTPUT'); }
 }
 
-export function createGateway({ provider, ledger, isEnabled, now = Date.now, maxOutputTokens = 1500, maxCallMicros = 50_000, onEvent }: GatewayConfig) {
+export function createGateway({ provider, ledger, isEnabled, stop = createMemoryStop(), now = Date.now, maxOutputTokens = 1500, maxCallMicros = 50_000, onEvent }: GatewayConfig) {
   // There is deliberately no option that allows a paid provider. Enabling one needs a reviewed
   // code change, founder approval and a budget.
   if (provider.kind !== 'mock') throw Error('PAID_PROVIDER_NOT_AUTHORIZED');
@@ -51,7 +55,9 @@ export function createGateway({ provider, ledger, isEnabled, now = Date.now, max
   boundedInt(provider.price.inputMicrosPerMillion, 0, 1_000_000_000);
   boundedInt(provider.price.outputMicrosPerMillion, 0, 1_000_000_000);
   boundedInt(maxOutputTokens, 1, 8000); boundedInt(maxCallMicros, 0, 10_000_000);
+  // Kept as well as the switch, so this gateway stops even if the switch cannot be written.
   let halted = false;
+  const halt = (reason: StopReason) => { halted = true; try { stop.trip(reason); } catch { /* already stopped here */ } };
 
   return async function generate(input: Brief, signal: AbortSignal, principal: string): Promise<unknown> {
     const brief = validateBrief(input), request = buildRequest(brief, maxOutputTokens);
@@ -62,7 +68,7 @@ export function createGateway({ provider, ledger, isEnabled, now = Date.now, max
     };
     const stopReason = (): 'DISABLED' | 'TIMEOUT' | null => {
       let enabled = false;
-      try { enabled = isEnabled() === true; } catch { /* stays stopped */ }
+      try { enabled = isEnabled() === true && stop.isTripped() === false; } catch { /* stays stopped */ }
       return halted || !enabled ? 'DISABLED' : signal.aborted ? 'TIMEOUT' : null;
     };
     const run = async () => {
@@ -78,7 +84,7 @@ export function createGateway({ provider, ledger, isEnabled, now = Date.now, max
       const stopped = stopReason();
       if (stopped) {
         // No call was made, so release the reservation. If that fails, it stays charged.
-        try { await ledger.settle(reservation, 0); charged = 0; } catch { halted = true; }
+        try { await ledger.settle(reservation, 0); charged = 0; } catch { halt('COST_NOT_RECORDED'); }
         throw new GatewayError(stopped);
       }
       // From here the full reservation stays charged unless the provider reports valid usage.
@@ -89,8 +95,8 @@ export function createGateway({ provider, ledger, isEnabled, now = Date.now, max
       if (!usage || !tokenCount(usage.inputTokens) || !tokenCount(usage.outputTokens)) throw new GatewayError('PROVIDER_FAILED');
       const actual = costMicros(provider.price, usage.inputTokens, usage.outputTokens);
       // Usage above the ceiling means the cost estimate is wrong, so stop before the next call.
-      if (usage.inputTokens > inputCeiling || usage.outputTokens > maxOutputTokens) halted = true;
-      try { await ledger.settle(reservation, actual); charged = actual; } catch { halted = true; }
+      if (usage.inputTokens > inputCeiling || usage.outputTokens > maxOutputTokens) halt('USAGE_ABOVE_ESTIMATE');
+      try { await ledger.settle(reservation, actual); charged = actual; } catch { halt('COST_NOT_RECORDED'); }
       if (signal.aborted) throw new GatewayError('TIMEOUT');
       if (result.status === 'refused') throw new GatewayError('PROVIDER_REFUSED');
       if (result.status !== 'completed') throw new GatewayError('INVALID_OUTPUT');
