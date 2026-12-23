@@ -39,7 +39,7 @@ These are application controls. A bug or a second instance could still overspend
 
 - Reading and reserving happen in one write transaction, so several processes cannot spend the same budget.
 - If a process dies during a call, its reservation stays charged in full.
-- A locked or failing file refuses the request. The wait for a lock is at most 250 ms.
+- A locked or failing file refuses the request. The wait for a lock is at most 250 ms. Only opening the file may wait up to 5 seconds, while another process creates it.
 - The file holds caller IDs, times and amounts, never a brief, prompt or output.
 
 **Spending record.** A reservation keeps its day, month and amount for good, and a database trigger rejects changes. The actual cost is written once. If it arrives after the month ends, it counts in the month of the reservation. An unknown reservation or a second, different cost is an error that stops the gateway, so no correction is lost silently. A provider may bill a call that crosses midnight in the next period, so compare the record with the provider's bill.
