@@ -25,6 +25,8 @@ async function driverPort(child){
   child.stdout.on('data',read);child.stderr.on('data',read);child.once('error',fail);child.once('exit',exit);
  });
 }
+const axeSource=await readFile(new URL('../node_modules/axe-core/axe.min.js',import.meta.url),'utf8');
+const AXE_TAGS=['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice'];
 export async function runBrowserChecks(checks){
  const tmp=await mkdtemp(join(tmpdir(),'harrier-chrome-'));
  const preview=join(tmp,'preview'),downloads=join(tmp,'downloads');
@@ -97,6 +99,13 @@ export async function runBrowserChecks(checks){
    const bytes=Buffer.from(pdf,'base64');assert.equal(bytes.subarray(0,5).toString(),'%PDF-');assert.ok(bytes.length>1000);if(name)captures.set(name+'.pdf',bytes);
   };
   const screenshot=async(name)=>{const data=await api('GET','/screenshot');const bytes=Buffer.from(data,'base64');assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.ok(bytes.length>1000);captures.set(name+'.png',bytes);};
+  // Runs axe-core inside the page through WebDriver. It finds some problems, not all of them,
+  // so a pass is not an accessibility certification.
+  const accessible=async(state)=>{
+   const found=await evaluate(axeSource+';return axe.run(document,{runOnly:arguments[0]}).then(r=>({passes:r.passes.length,problems:[...r.violations,...r.incomplete].map(v=>v.id+": "+v.nodes.map(n=>n.target.join(" ")).join(", "))}));',AXE_TAGS);
+   assert.ok(found.passes>0,'axe-core did not check anything');
+   assert.deepEqual(found.problems,[],'Accessibility problems: '+state);
+  };
   const localOnly=async()=>{
    const resources=await evaluate('return performance.getEntriesByType("resource").map(r=>r.name);');
    assert.ok(resources.every(x=>x.startsWith(url)||x.startsWith('blob:'+url.slice(0,-1))),JSON.stringify(resources));
@@ -107,7 +116,7 @@ export async function runBrowserChecks(checks){
   await viewport(1280,900);await goto();
   assert.ok((await evaluate('return document.title')).includes('Harrier'));
   await layout(1280);
-  await checks({evaluate,click,set,read,disabled,hidden,count,viewport,layout,keyboard,focus,active,download,print,screenshot,cdp,goto,localOnly});
+  await checks({evaluate,click,set,read,disabled,hidden,count,viewport,layout,keyboard,focus,active,download,print,screenshot,cdp,goto,localOnly,accessible});
   await localOnly();assert.ok(requested.includes('index.html'));
   if(process.env.BROWSER_EVIDENCE_DIR){const out=process.env.BROWSER_EVIDENCE_DIR;await mkdir(out);for(const [name,bytes] of captures){assert.match(name,/^[a-z0-9-]+\.(png|pdf)$/);await writeFile(join(out,name),bytes,{flag:'wx'});}}
   console.log('Synthetic real-browser checks passed: '+created.capabilities.browserVersion);

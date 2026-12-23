@@ -63,3 +63,7 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 ## Sprint 10: optional agent skill design
 - [x] Buildable skill package with a local checker that reuses the app rules. See [agent skill](docs/AGENT-SKILL.md).
 - [ ] Test in each agent, add a license file, and decide between free and paid distribution. Nothing is installed or published.
+
+## Sprint 11: automatic accessibility checks
+- [x] The browser check runs axe-core on the start and results states at desktop, 390 px and 320 px. Any violation or unresolved item fails CI.
+- [ ] Test with real screen readers. Automatic checks find only some problems.
