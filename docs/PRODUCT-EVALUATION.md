@@ -2,15 +2,18 @@
 Status: synthetic development tool, not release approval. No person has scored the set yet.
 
 ## Run a review
-1. `node scripts/evaluation.mjs build core review-1` writes `review.html`, plus `worksheet.csv` and `GUIDE.md` for anyone who prefers a spreadsheet. `core` has 39 ideas: each of the 33 templates once, plus 6 controls. `full` has 87: all 81 ideas plus 6 controls.
-2. Send `review.html` to at least two experiment practitioners. They open it in a browser, score alone, and send back the finished CSV. Spreadsheet users save as comma-separated CSV.
+1. `node scripts/evaluation.mjs build core review-1` writes `review-R1.html` and `review-R2.html`, plus a numbered worksheet and `GUIDE.md` for anyone who prefers a spreadsheet. Add a number from 2 to 10 for more reviewers. `core` has 39 ideas: each of the 33 templates once, plus 6 controls. `full` has 87: all 81 ideas plus 6 controls.
+2. Send each of at least two experiment practitioners the page with their own number. They open it in a browser, score alone, and send back the finished CSV. Spreadsheet users save as comma-separated CSV.
 3. `node scripts/evaluation.mjs summarize core R1=first.csv R2=second.csv` checks both sheets and prints the summary. Use reviewer numbers, not names.
 
 The build is deterministic. A sheet made from older templates or with edited idea text is rejected.
 
-The review page is one file with no network access. It stores nothing, so a reviewer saves a progress file to continue later. Its security policy allows only its own script and style.
+The review page is one file with no network access. It stores nothing, so a reviewer saves a progress file to continue later. Its security policy allows only its own script and style. Opening a progress file never replaces different answers without asking, and any edit made meanwhile cancels it.
+
+CSV files are written so that a note cannot run as a spreadsheet formula. A cell that starts like one gets a leading apostrophe, and both readers remove it again.
 
 ## How it works
+- **Opposite orders.** R1 and R2 see the same ideas in exactly opposite orders, and so do R3 and R4. Within a pair, no idea is always early or always late. With an odd number of reviewers, the last one has no partner.
 - **One rubric.** The review packet and the worksheet use `demo/rubric.mjs`. Every dimension says what earns 0, 1 and 2.
 - **Counted by template.** The 81 ideas come from 33 templates, so rows are not independent. Totals count templates, and a template takes the decision of its worst row.
 - **Hidden controls.** Six flawed ideas, one per dimension, are mixed in unmarked. All six pass the automatic text rules. A reviewer who gives full marks to more than one of them needs recalibration.
@@ -31,6 +34,10 @@ Meeting this shows that people reviewed these ideas. It does not show uplift or 
 - Templates are divided into `calibration` and `reserve` before scoring. Tune wording only with calibration results. Once reserve results influence wording, new reserve ideas are needed.
 - The templates are public in this repository, so the reserve set is not secret. It cannot measure a model that may have seen it.
 - Kappa thresholds are not set. Choose them before the first scored review.
+- Hiding the controls is operational only. They are absent from the reviewer files, but anyone who reads this public repository can find them. Ask reviewers not to look, and never tell them which ideas are controls.
+- Scoring 39 ideas is tiring. Opposite orders spread that effect between two reviewers but do not remove it, and the files do not record breaks or whether a reviewer kept the order.
+- Formula protection covers a file opened as comma-separated. A spreadsheet that splits on another character can still misread notes, so open the files with comma as the separator.
+- Scores in automated tests and CI screenshots are synthetic. Never add them to a summary or report them as results.
 - The controls catch careless scoring. They do not prove expertise.
 
 ## Before any model connection

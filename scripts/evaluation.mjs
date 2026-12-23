@@ -1,5 +1,6 @@
 // Local evaluation commands. Reads and writes only the paths given on the command line.
-//   node scripts/evaluation.mjs build <core|full> <new-folder>
+//   node scripts/evaluation.mjs build <core|full> <new-folder>     Writes copies for reviewers R1 and R2
+//   node scripts/evaluation.mjs build <core|full> <new-folder> <2-10>
 //   node scripts/evaluation.mjs summarize <core|full> R1=<sheet.csv> [R2=<sheet.csv> ...]
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -8,16 +9,18 @@ import { readWorksheet, reviewerGuide, worksheetCsv } from '../evaluation/worksh
 import { reviewPage } from '../evaluation/review-page.mjs';
 import { summarize } from '../evaluation/summary.mjs';
 
-const usage = 'Usage: evaluation.mjs build <core|full> <new-folder> | summarize <core|full> R1=<sheet.csv> [R2=<sheet.csv>]';
+const usage = 'Usage: evaluation.mjs build <core|full> <new-folder> [reviewers, 2-10] | summarize <core|full> R1=<sheet.csv> [R2=<sheet.csv>]';
 const [command, set, ...rest] = process.argv.slice(2);
 try {
-  if (command === 'build' && rest.length === 1) {
-    const corpus = buildCorpus(set), [folder] = rest;
+  if (command === 'build' && (rest.length === 1 || rest.length === 2 && /^(?:[2-9]|10)$/.test(rest[1]))) {
+    const corpus = buildCorpus(set), [folder, count = '2'] = rest;
     await mkdir(folder);
-    await writeFile(join(folder, 'worksheet.csv'), worksheetCsv(corpus), { flag: 'wx' });
-    await writeFile(join(folder, 'review.html'), await reviewPage(corpus), { flag: 'wx' });
+    for (let n = 1; n <= Number(count); n++) {
+      await writeFile(join(folder, 'worksheet-R' + n + '.csv'), worksheetCsv(corpus, 'R' + n), { flag: 'wx' });
+      await writeFile(join(folder, 'review-R' + n + '.html'), await reviewPage(corpus, 'R' + n), { flag: 'wx' });
+    }
     await writeFile(join(folder, 'GUIDE.md'), reviewerGuide(corpus), { flag: 'wx' });
-    console.log('Wrote review.html with ' + corpus.entries.length + ' ideas. Send it to each reviewer. For a spreadsheet instead, send worksheet.csv and GUIDE.md.');
+    console.log('Wrote ' + count + ' review pages with ' + corpus.entries.length + ' ideas each. Give each reviewer their own number: review-R1.html to the first, review-R2.html to the second. For a spreadsheet instead, send the worksheet with that number and GUIDE.md.');
   } else if (command === 'summarize' && rest.length > 0) {
     const corpus = buildCorpus(set), reviews = new Map();
     for (const argument of rest) {

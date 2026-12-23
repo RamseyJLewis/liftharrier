@@ -1,13 +1,12 @@
-// Runs inside the generated review page, after the shared CSV code. No network and no browser storage.
+// Runs inside the generated review page, after the shared CSV and progress code. No network and no browser storage.
 (() => {
   'use strict';
   const data = JSON.parse(document.getElementById('data').textContent);
-  const MAX_NOTE = 1000;
   const $ = id => document.getElementById(id);
   const make = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
   const scoreKeys = data.rubric.map(r => r.key);
   const blank = () => ({ scores: Object.fromEntries(scoreKeys.map(k => [k, ''])), notes: '' });
-  let answers = data.rows.map(blank), current = 0, unsaved = false;
+  let answers = data.rows.map(blank), current = 0, unsaved = false, importing = false;
 
   // The same completeness rules as the importer in worksheet.mjs.
   const needsNote = a => scoreKeys.some(k => a.scores[k] === '0' || a.scores[k] === '1');
@@ -60,7 +59,7 @@
     r.anchors.forEach((text, score) => {
       const label = document.createElement('label'), input = document.createElement('input');
       input.type = 'radio'; input.name = r.key; input.id = r.key + score; input.value = String(score);
-      input.addEventListener('change', () => { answers[current].scores[r.key] = input.value; unsaved = true; showProgress(); });
+      input.addEventListener('change', () => { answers[current].scores[r.key] = input.value; edited(); });
       label.append(input, make('span', score + '. ' + text));
       group.append(label);
     });
@@ -68,7 +67,7 @@
   }
 
   $('notes').maxLength = MAX_NOTE;
-  $('notes').addEventListener('input', () => { answers[current].notes = $('notes').value; unsaved = true; showProgress(); });
+  $('notes').addEventListener('input', () => { answers[current].notes = $('notes').value; edited(); });
   $('previous').addEventListener('click', () => show(current - 1, true));
   $('next').addEventListener('click', () => show(current + 1, true));
   $('nextOpen').addEventListener('click', () => {
@@ -78,44 +77,60 @@
     }
   });
 
-  function download(name) {
-    const rows = data.rows.map((row, i) => [row.rowId, ...data.contentKeys.map(k => row.content[k]), ...scoreKeys.map(k => answers[i].scores[k]), answers[i].notes.trim()]);
+  function download(state) {
+    const rows = data.rows.map((row, i) => [row.rowId, ...data.contentKeys.map(k => row.content[k]), ...scoreKeys.map(k => answers[i].scores[k]), answers[i].notes]);
     const url = URL.createObjectURL(new Blob([toCsv([data.columns, ...rows])], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.href = url; link.download = name; link.click();
+    link.href = url; link.download = ['liftharrier-review', data.set, data.reviewer, state].join('-') + '.csv'; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     unsaved = false;
   }
-  $('save').addEventListener('click', () => { download('liftharrier-review-' + data.set + '-progress.csv'); $('status').textContent = 'Progress file prepared. Open it here later to continue.'; });
-  $('finish').addEventListener('click', () => { download('liftharrier-review-' + data.set + '-complete.csv'); $('status').textContent = 'Finished review prepared. Send this file back.'; });
+  $('save').addEventListener('click', () => { download('progress'); $('status').textContent = 'Progress file prepared. Open it here later to continue.'; });
+  $('finish').addEventListener('click', () => { download('complete'); $('status').textContent = 'Finished review prepared. Send this file back.'; });
 
-  // Accept only a file made from exactly these ideas. Nothing changes if any part is wrong.
-  function restore(text) {
-    const [header, ...rows] = parseCsv(text), restored = new Map();
-    if (!header || header.join('\n') !== data.columns.join('\n') || rows.length !== data.rows.length) throw Error();
-    const known = new Map(data.rows.map(r => [r.rowId, r]));
-    for (const cells of rows) {
-      const row = known.get(cells[0]), values = cells.slice(1 + data.contentKeys.length);
-      if (!row || restored.has(row.rowId) || cells.length !== data.columns.length || data.contentKeys.some((k, i) => cells[1 + i] !== row.content[k])) throw Error();
-      const scores = values.slice(0, scoreKeys.length).map(v => v.trim()), notes = values[scoreKeys.length];
-      if (scores.some(s => !/^[012]?$/.test(s)) || notes.length > MAX_NOTE) throw Error();
-      restored.set(row.rowId, { scores: Object.fromEntries(scoreKeys.map((k, i) => [k, scores[i]])), notes });
-    }
-    return data.rows.map(r => restored.get(r.rowId));
+  // Opening a file must never cost the reviewer work. Only the latest chosen file counts, any edit made
+  // meanwhile cancels it, and replacing different answers needs a yes. The page cannot know whether a
+  // download was really kept, so it asks even after a save.
+  let latestImport = 0, waiting = null;
+  const say = text => { $('status').textContent = text; };
+  const same = (a, b) => a.notes === b.notes && scoreKeys.every(k => a.scores[k] === b.scores[k]);
+  function dropImport() { latestImport++; waiting = null; $('confirm').hidden = true; }
+  function edited() {
+    unsaved = true;
+    if (importing || waiting) { importing = false; dropImport(); say('You changed an answer, so the file was not opened. Your answers are kept.'); }
+    showProgress();
+  }
+  function replaceAnswers(incoming, moveFocus) {
+    answers = incoming; unsaved = false;
+    const open = answers.findIndex(a => !complete(a));
+    show(open < 0 ? 0 : open, moveFocus);
+    say('Progress file opened.');
   }
   $('load').addEventListener('change', async () => {
     const [file] = $('load').files;
     if (!file) return;
+    $('load').value = ''; // Now, not later: clearing after the read could drop a newer choice.
+    dropImport(); say('Opening the file.');
+    const mine = latestImport;
+    importing = true;
+    let incoming = null;
     try {
-      if (file.size > MAX_CSV) throw Error();
-      answers = restore(await file.text());
-      unsaved = false;
-      const open = answers.findIndex(a => !complete(a));
-      show(open < 0 ? 0 : open, false);
-      $('status').textContent = 'Progress file opened.';
-    } catch { $('status').textContent = 'That file does not match these ideas, so nothing was changed.'; }
-    $('load').value = '';
+      if (file.size > MAX_CSV) throw Error(NOT_THESE_IDEAS);
+      incoming = restoreAnswers(parseCsv(await file.text()), data, sameFields);
+    } catch { /* Reported below, unless a newer choice or an edit has replaced this import. */ }
+    if (mine !== latestImport) return;
+    importing = false;
+    if (!incoming) { say('That file could not be read or does not match these ideas, so nothing was changed.'); return; }
+    const lost = answers.filter((a, i) => !same(a, blank()) && !same(a, incoming[i])).length;
+    if (lost === 0) { replaceAnswers(incoming, false); return; }
+    waiting = incoming;
+    say('');
+    $('confirmText').textContent = 'The file has different answers for ' + lost + (lost === 1 ? ' idea' : ' ideas') + ' you have already worked on. Opening it replaces your current answers.';
+    $('confirm').hidden = false;
+    $('keep').focus();
   });
+  $('keep').addEventListener('click', () => { dropImport(); say('Your answers are kept. The file was not opened.'); $('load').focus(); });
+  $('replace').addEventListener('click', () => { const incoming = waiting; dropImport(); replaceAnswers(incoming, true); });
   addEventListener('beforeunload', e => { if (unsaved) e.preventDefault(); });
   show(0, false);
 })();

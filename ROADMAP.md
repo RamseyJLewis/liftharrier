@@ -70,4 +70,5 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 
 ## Sprint 12: offline review page
 - [x] One HTML file for scoring ideas, with score definitions beside each choice, progress files and the same CSV output. Browser and accessibility checks in CI.
+- [x] Review fixes: opening a file cannot lose answers, notes cannot run as spreadsheet formulas, headers are compared field by field, and paired reviewers get opposite orders.
 - [ ] Two practitioners complete the core set.

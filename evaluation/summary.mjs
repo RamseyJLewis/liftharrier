@@ -1,5 +1,6 @@
 // Summarizes completed human scores. It reports counts and disagreement, never one quality score.
 import { RUBRIC, RUBRIC_VERSION } from '../demo/rubric.mjs';
+import { REVIEWER } from './order.mjs';
 
 const keys = RUBRIC.map(x => x.key);
 const round = x => Math.round(x * 1000) / 1000;
@@ -29,7 +30,7 @@ const severity = ['accept', 'revise', 'discuss', 'reject'];
 // reviews: Map of reviewer ID to the Map returned by readWorksheet.
 export function summarize(corpus, reviews) {
   const reviewers = [...reviews.keys()];
-  if (reviewers.length === 0 || reviewers.some(r => !/^R[1-9]\d?$/.test(r))) throw Error('INVALID_REVIEWERS');
+  if (reviewers.length === 0 || reviewers.some(r => !REVIEWER.test(r))) throw Error('INVALID_REVIEWERS');
   const rows = corpus.entries.filter(e => e.kind === 'template'), controls = corpus.entries.filter(e => e.kind === 'control');
   const at = (reviewer, row) => reviews.get(reviewer).get(row.rowId).scores;
 

@@ -3,6 +3,7 @@
 main{max-width:860px}
 .notice ul,#plan{margin:0;padding-left:20px;color:var(--mist)}
 .notice li+li,#plan li+li{margin-top:4px}
+#confirm p{margin:0 0 14px}
 .tools{display:flex;flex-wrap:wrap;gap:16px;align-items:end}
 .track{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:20px}
 .track label{margin:0}
