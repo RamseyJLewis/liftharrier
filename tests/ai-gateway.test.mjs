@@ -214,13 +214,60 @@ test('ledger enforces each limit, rolls over by UTC period and ignores a clock t
   assert.ok(id);
   assert.equal(await take('b', 1, at + day), null);
   await ledger.settle(id, 2);
-  await ledger.settle(id, 0);
+  await ledger.settle(id, 2);
+  await assert.rejects(ledger.settle(id, 0), /RESERVATION_SETTLED/);
   assert.deepEqual(ledger.totals(at + day), { day: 2, month: 17 });
   const january = Date.UTC(2027, 0, 1);
   assert.ok(await take('a', 10, january));
   assert.equal(await take('b', 1, at), null);
   await assert.rejects(take('a', 1, Number.NaN));
-  assert.equal(costMicros({ inputMicrosPerMillion: 1, outputMicrosPerMillion: 0 }, 1, 0), 1);
+});
+
+test('cost is exact, rounds up to a whole micro-dollar and rejects unusable numbers', () => {
+  const cost = (input, output, inputTokens, outputTokens) => costMicros({ inputMicrosPerMillion: input, outputMicrosPerMillion: output }, inputTokens, outputTokens);
+  // 700 input tokens at 1 micro-dollar and 400 output tokens at 5: 700 + 2000.
+  assert.equal(ACTUAL, 2700);
+  assert.equal(cost(1, 0, 1, 0), 1);
+  assert.equal(cost(1, 1, 500_000, 500_000), 1);
+  assert.equal(cost(1, 1, 500_000, 500_001), 2);
+  assert.equal(cost(5, 7, 0, 0), 0);
+  // Ordinary number arithmetic returns 9999998990 here, one micro-dollar too little.
+  assert.equal(cost(999_999_999, 0, 9_999_999, 0), 9_999_998_991);
+  assert.equal(cost(1_000_000_000, 1_000_000_000, 10_000_000, 10_000_000), 20_000_000_000);
+  for (const bad of [[1, 1, -1, 0], [1, 1, 0.5, 0], [1.5, 1, 1, 1], [1, -1, 1, 1], [1, 1, Number.NaN, 0], [1, 1, Infinity, 0]]) assert.throws(() => cost(...bad), /INVALID_COST/);
+});
+
+test('usage exactly at the ceiling is accepted, and one token more stops later calls', async () => {
+  const ceiling = inputTokenCeiling(buildRequest(brief, 1500));
+  for (const [inputTokens, outputTokens, stops] of [[ceiling, 1500, false], [ceiling + 1, 0, true], [0, 1501, true], [0, 0, false]]) {
+    const s = setup({ respond: () => ({ usage: { inputTokens, outputTokens } }) });
+    await s.run();
+    assert.equal(s.ledger.totals(at).day, inputTokens + outputTokens * 5);
+    assert.equal(s.events[0].reservedMicros, ceiling + 7500);
+    if (stops) await fails(s.run(), 'DISABLED'); else await s.run();
+  }
+});
+
+test('a clock that jumps ahead of real time stops calls before it opens a new budget', async () => {
+  let wall = at, real = 0;
+  const reasons = [], stop = { isTripped: () => reasons.length > 0, permit: () => reasons.length === 0, trip: r => reasons.push(r) };
+  const s = setup({ now: () => wall, elapsed: () => real, stop });
+  await s.run();
+  wall += 40 * day; real += 40 * day; // Time that really passed is fine.
+  await s.run();
+  wall -= day; // Moving back is refused by the ledger and needs no stop.
+  await fails(s.run(), 'BUDGET_EXCEEDED');
+  wall += day + 300_000;
+  await s.run();
+  wall += 1;
+  await fails(s.run(), 'DISABLED');
+  assert.deepEqual(reasons, ['CLOCK_JUMPED']);
+  wall = at + 40 * day;
+  await fails(s.run(), 'DISABLED');
+  assert.equal(s.calls(), 3);
+  const broken = setup({ now: () => Number.NaN });
+  await fails(broken.run(), 'DISABLED');
+  assert.equal(broken.calls(), 0);
 });
 
 test('quota never exceeds the limit in any 60-second span', async () => {

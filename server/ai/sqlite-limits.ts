@@ -2,31 +2,58 @@
 // every process on the same machine. Several machines need a different store behind the same
 // interfaces. Uses Node's built-in SQLite, which is still marked experimental in some versions.
 import { randomUUID } from 'node:crypto';
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, constants, lstatSync, openSync, realpathSync } from 'node:fs';
+import type { Stats } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { KEPT_MONTHS, MAX_MICROS, periodsOf } from './budget.ts';
 import type { BudgetLedger, BudgetLimits } from './budget.ts';
 import { boundedInt } from './contract.ts';
 import type { QuotaStore } from './quota.ts';
 import type { StopSwitch } from './stop.ts';
 
-const MAX_MICROS = 1_000_000_000_000, WINDOW_MS = 60_000;
+const WINDOW_MS = 60_000, SCHEMA_VERSION = 2;
 
 export type SqliteLimitsConfig = Readonly<{ path: string; budget: BudgetLimits; quota: { userLimit: number; globalLimit: number; principalLimit: number } }>;
+
+const unsafe = () => Error('UNSAFE_LIMITS_FILE');
+const statOrNull = (path: string): Stats | null => lstatSync(path, { throwIfNoEntry: false }) ?? null;
+
+// Someone who can change this file can lift every limit, so it must belong to this account alone.
+// An unsafe file is refused, not repaired: its contents may already have been changed.
+function securePath(requested: string) {
+  const user = process.getuid?.();
+  if (user === undefined) throw Error('UNSUPPORTED_PLATFORM');
+  const folder = realpathSync(dirname(resolve(requested))), path = join(folder, basename(resolve(requested)));
+  // Nobody else may be able to replace the folder or any folder above it. Shared folders such as /tmp
+  // are acceptable higher up when they are sticky, because others cannot rename entries there.
+  for (let at = folder; ; at = dirname(at)) {
+    const s = lstatSync(at), open = (s.mode & 0o022) !== 0, sticky = (s.mode & 0o1000) !== 0;
+    if (!s.isDirectory() || (at === folder ? s.uid !== user || open : (s.uid !== user && s.uid !== 0) || (open && !sticky))) throw unsafe();
+    if (at === dirname(at)) break;
+  }
+  const check = (file: string) => {
+    const s = statOrNull(file);
+    if (s && (!s.isFile() || s.uid !== user || (s.mode & 0o077) !== 0 || s.nlink !== 1)) throw unsafe();
+    return s;
+  };
+  // SQLite gives its side files the mode of the main file. One left by somebody else would be trusted.
+  const checkAll = () => { for (const suffix of ['-wal', '-shm', '-journal']) check(path + suffix); return check(path); };
+  if (!checkAll()) {
+    // Exclusive creation never follows a link. An existing file is inspected without opening it here:
+    // closing a second handle would drop the locks of another connection in this process.
+    try { closeSync(openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600)); }
+    catch (error) { if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error; }
+  }
+  const before = checkAll();
+  if (!before) throw unsafe();
+  return { path, verify: () => { const after = checkAll(); if (!after || after.ino !== before.ino || after.dev !== before.dev) throw unsafe(); } };
+}
 
 export function openSqliteLimits({ path, budget, quota }: SqliteLimitsConfig) {
   for (const limit of [budget.principalDailyMicros, budget.dailyMicros, budget.monthlyMicros]) boundedInt(limit, 0, MAX_MICROS);
   boundedInt(quota.userLimit, 1, 100); boundedInt(quota.globalLimit, 1, 1000); boundedInt(quota.principalLimit, 1, 1000);
-  // Create the file as readable by its owner only, before SQLite opens it.
-  closeSync(openSync(path, 'a', 0o600));
-  const db = new DatabaseSync(path);
-  // Waiting for another process blocks this one, so the wait is short. A timeout refuses the request.
-  db.exec('PRAGMA busy_timeout = 250; PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL;');
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS reservation (id TEXT PRIMARY KEY, month TEXT NOT NULL, day TEXT NOT NULL, principal TEXT NOT NULL,
-      micros INTEGER NOT NULL CHECK (micros >= 0), settled INTEGER NOT NULL DEFAULT 0 CHECK (settled IN (0, 1))) STRICT;
-    CREATE TABLE IF NOT EXISTS request (at INTEGER NOT NULL, principal TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS clock (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-    CREATE TABLE IF NOT EXISTS stop (id INTEGER PRIMARY KEY CHECK (id = 1), reason TEXT NOT NULL) STRICT;`);
+  const file = securePath(path), db = new DatabaseSync(file.path);
 
   // IMMEDIATE takes the write lock before reading, so two processes cannot both see free budget.
   function transaction<T>(work: () => T): T {
@@ -35,36 +62,70 @@ export function openSqliteLimits({ path, budget, quota }: SqliteLimitsConfig) {
     catch (error) { try { db.exec('ROLLBACK'); } catch { /* SQLite already rolled back */ } throw error; }
   }
   const number = (sql: string, ...values: (string | number)[]) => Number(db.prepare(sql).get(...values)?.value ?? 0);
+
+  try {
+    // Waiting for another process blocks this one, so the wait is short. A timeout refuses the request.
+    db.exec('PRAGMA busy_timeout = 250; PRAGMA synchronous = FULL;');
+    if (db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode !== 'wal') throw Error('UNSUPPORTED_LIMITS_FILE');
+    transaction(() => {
+      const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
+      if (version === SCHEMA_VERSION) return;
+      // Never adopt a file with other contents, including one from an earlier layout.
+      if (version !== 0 || number('SELECT COUNT(*) AS value FROM sqlite_schema') !== 0) throw Error('UNSUPPORTED_LIMITS_FILE');
+      // The trigger keeps each reservation as evidence: its period and amount never change, a call is
+      // permitted at most once, and an actual cost is written once.
+      db.exec(`
+        CREATE TABLE reservation (id TEXT PRIMARY KEY, reserved_at INTEGER NOT NULL, month TEXT NOT NULL, day TEXT NOT NULL, principal TEXT NOT NULL,
+          reserved INTEGER NOT NULL CHECK (reserved >= 0), permitted INTEGER NOT NULL DEFAULT 0 CHECK (permitted IN (0, 1)), actual INTEGER CHECK (actual >= 0)) STRICT;
+        CREATE INDEX reservation_period ON reservation (month, day);
+        CREATE TRIGGER reservation_fixed BEFORE UPDATE ON reservation
+          WHEN OLD.actual IS NOT NULL OR NEW.permitted < OLD.permitted OR NEW.id IS NOT OLD.id OR NEW.reserved_at IS NOT OLD.reserved_at OR NEW.month IS NOT OLD.month
+            OR NEW.day IS NOT OLD.day OR NEW.principal IS NOT OLD.principal OR NEW.reserved IS NOT OLD.reserved
+          BEGIN SELECT RAISE(ABORT, 'RESERVATION_FIXED'); END;
+        CREATE TABLE request (at INTEGER NOT NULL, principal TEXT NOT NULL) STRICT;
+        CREATE TABLE clock (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
+        CREATE TABLE stop (id INTEGER PRIMARY KEY CHECK (id = 1), reason TEXT NOT NULL) STRICT;
+        PRAGMA user_version = ${SCHEMA_VERSION};`);
+    });
+    file.verify();
+  } catch (error) { db.close(); throw error; }
+
   const readClock = (name: string) => { const value = db.prepare('SELECT value FROM clock WHERE name = ?').get(name)?.value; return typeof value === 'string' ? value : null; };
   const writeClock = (name: string, value: string) => db.prepare('INSERT INTO clock (name, value) VALUES (?, ?) ON CONFLICT (name) DO UPDATE SET value = excluded.value').run(name, value);
-  const periods = (at: number) => { const iso = new Date(at).toISOString(); return { day: iso.slice(0, 10), month: iso.slice(0, 7) }; };
+  const charged = 'SELECT COALESCE(SUM(COALESCE(actual, reserved)), 0) AS value FROM reservation WHERE ';
 
   const ledger: BudgetLedger & { totals: (at: number) => { day: number; month: number } } = {
     async reserve({ principal, micros, at }) {
       boundedInt(micros, 0, MAX_MICROS);
-      const now = periods(at);
+      const now = periodsOf(at);
       return transaction(() => {
-        const month = readClock('month');
-        // UTC months only move forward, so a clock that jumps back cannot reset spending.
-        if (month !== null && now.month < month) return null;
-        if (month !== now.month) { db.prepare('DELETE FROM reservation').run(); writeClock('month', now.month); }
-        const total = 'SELECT COALESCE(SUM(micros), 0) AS value FROM reservation';
-        if (number(total) + micros > budget.monthlyMicros
-          || number(total + ' WHERE day = ?', now.day) + micros > budget.dailyMicros
-          || number(total + ' WHERE day = ? AND principal = ?', now.day, principal) + micros > budget.principalDailyMicros) return null;
+        const latest = readClock('day');
+        // UTC days only move forward, so a clock that jumps back cannot reopen an earlier budget.
+        if (latest !== null && now.day < latest) return null;
+        if (latest !== now.day) {
+          writeClock('day', now.day);
+          db.prepare('DELETE FROM reservation WHERE month NOT IN (SELECT month FROM (SELECT month FROM reservation UNION SELECT ?) ORDER BY month DESC LIMIT ?)').run(now.month, KEPT_MONTHS);
+        }
+        if (number(charged + 'month = ?', now.month) + micros > budget.monthlyMicros
+          || number(charged + 'month = ? AND day = ?', now.month, now.day) + micros > budget.dailyMicros
+          || number(charged + 'month = ? AND day = ? AND principal = ?', now.month, now.day, principal) + micros > budget.principalDailyMicros) return null;
         const id = randomUUID();
-        db.prepare('INSERT INTO reservation (id, month, day, principal, micros) VALUES (?, ?, ?, ?, ?)').run(id, now.month, now.day, principal, micros);
+        db.prepare('INSERT INTO reservation (id, reserved_at, month, day, principal, reserved) VALUES (?, ?, ?, ?, ?, ?)').run(id, Math.floor(at), now.month, now.day, principal, micros);
         return id;
       });
     },
     async settle(id, actualMicros) {
       boundedInt(actualMicros, 0, MAX_MICROS);
-      // A reservation from an earlier month is already closed. A second settlement is ignored.
-      db.prepare('UPDATE reservation SET micros = ?, settled = 1 WHERE id = ? AND settled = 0').run(actualMicros, id);
+      transaction(() => {
+        const row = db.prepare('SELECT actual FROM reservation WHERE id = ?').get(id);
+        if (!row) throw Error('RESERVATION_UNKNOWN');
+        if (row.actual === null) db.prepare('UPDATE reservation SET actual = ? WHERE id = ?').run(actualMicros, id);
+        else if (row.actual !== actualMicros) throw Error('RESERVATION_SETTLED');
+      });
     },
     totals(at) {
-      const now = periods(at), total = 'SELECT COALESCE(SUM(micros), 0) AS value FROM reservation WHERE ';
-      return { day: number(total + 'day = ?', now.day), month: number(total + 'month = ?', now.month) };
+      const now = periodsOf(at);
+      return { day: number(charged + 'month = ? AND day = ?', now.month, now.day), month: number(charged + 'month = ?', now.month) };
     }
   };
 
@@ -87,6 +148,12 @@ export function openSqliteLimits({ path, budget, quota }: SqliteLimitsConfig) {
   // There is deliberately no function here that clears the stop. A person does that after finding the cause.
   const stop: StopSwitch = {
     isTripped: () => number('SELECT COUNT(*) AS value FROM stop') > 0,
+    // Permit and trip both need the write lock, so SQLite puts them in one order for all processes.
+    permit: reservation => transaction(() => {
+      if (number('SELECT COUNT(*) AS value FROM stop') > 0) return false;
+      if (Number(db.prepare('UPDATE reservation SET permitted = 1 WHERE id = ? AND permitted = 0 AND actual IS NULL').run(reservation).changes) !== 1) throw Error('RESERVATION_NOT_OPEN');
+      return true;
+    }),
     trip(reason) { db.prepare('INSERT INTO stop (id, reason) VALUES (1, ?) ON CONFLICT (id) DO NOTHING').run(reason); }
   };
 

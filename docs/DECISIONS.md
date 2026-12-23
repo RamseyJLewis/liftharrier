@@ -61,3 +61,10 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Add one SQLite store for quota, budget and the automatic stop, and one set of tests that every store must pass. Choose the hosted store when hosting is approved.
 
 **Consequence.** Restart and multi-process safety are tested now, without a new package or a cloud service. Several machines still need a shared store.
+
+## LH-012: Permit each call and keep every reservation
+**Context.** Review showed that a late cost was dropped when the month changed, that an existing file kept unsafe permissions, and that a stop from another process could arrive between the check and the call.
+
+**Decision.** Never rewrite a reservation or its period, and keep 13 months. Refuse an unsafe file instead of repairing it. Order permits and stops with one lock, so a stop means "no new calls", not "no calls in progress".
+
+**Consequence.** Limits are stricter: a clock that moves back a day blocks calls, and a loose folder blocks startup. A permitted call can still go out after a stop.

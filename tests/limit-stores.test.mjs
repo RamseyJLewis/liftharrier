@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { chmod, link, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -36,18 +36,43 @@ for (const [kind, make] of Object.entries(kinds)) {
     const id = await take('a', 10, at + day);
     assert.equal(await take('b', 1, at + day), null);
     await ledger.settle(id, 2);
-    await ledger.settle(id, 0);
-    await ledger.settle('unknown', 0);
+    await ledger.settle(id, 2);
+    await assert.rejects(ledger.settle(id, 0), /RESERVATION_SETTLED/);
+    await assert.rejects(ledger.settle('unknown', 0), /RESERVATION_UNKNOWN/);
+    // The clock moved back one day. That day has budget left, but it is closed.
+    assert.equal(await take('c', 0, at), null);
     assert.deepEqual(ledger.totals(at + day), { day: 2, month: 17 });
     const january = Date.UTC(2027, 0, 1);
     const next = await take('a', 10, january);
     assert.ok(next && next !== id);
-    await ledger.settle(id, 9);
+    await assert.rejects(ledger.settle(id, 9), /RESERVATION_SETTLED/);
     assert.equal(ledger.totals(january).month, 10);
+    assert.equal(ledger.totals(at).month, 17);
     assert.equal(await take('b', 1, at), null);
     await assert.rejects(take('a', 1, Number.NaN));
     await assert.rejects(take('a', -1, january));
     await assert.rejects(ledger.settle(next, 0.5));
+  });
+
+  test(kind + ' ledger: a cost that arrives after the month ends is counted in its own month', async () => {
+    const ledger = make.ledger(), december = Date.UTC(2026, 11, 31, 23, 59, 59), january = Date.UTC(2027, 0, 1);
+    const late = await ledger.reserve({ principal: 'a', micros: 10, at: december });
+    await ledger.reserve({ principal: 'a', micros: 10, at: january });
+    assert.deepEqual([ledger.totals(december), ledger.totals(january)], [{ day: 10, month: 10 }, { day: 10, month: 10 }]);
+    await ledger.settle(late, 20);
+    assert.deepEqual([ledger.totals(december), ledger.totals(january)], [{ day: 20, month: 20 }, { day: 10, month: 10 }]);
+  });
+
+  test(kind + ' ledger: keeps the 13 newest months with spending, so one clock jump cannot erase the record', async () => {
+    const ledger = make.ledger(), month = n => Date.UTC(2026, n, 1);
+    const ids = [];
+    for (let n = 0; n < 13; n++) ids.push(await ledger.reserve({ principal: 'a', micros: 5, at: month(n) }));
+    assert.equal(ledger.totals(month(0)).month, 5);
+    assert.ok(await ledger.reserve({ principal: 'a', micros: 5, at: Date.UTC(2090, 0, 1) }));
+    assert.equal(ledger.totals(month(0)).month, 0);
+    for (let n = 1; n < 13; n++) assert.equal(ledger.totals(month(n)).month, 5);
+    await assert.rejects(ledger.settle(ids[0], 1), /RESERVATION_UNKNOWN/);
+    await ledger.settle(ids[1], 1);
   });
 
   test(kind + ' quota: no 60-second span exceeds a limit', async () => {
@@ -59,10 +84,11 @@ for (const [kind, make] of Object.entries(kinds)) {
   });
 }
 
-const child = (path, body) => spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e',
+const script = (path, body) =>
   `import { openSqliteLimits } from ${JSON.stringify(new URL('../server/ai/sqlite-limits.ts', import.meta.url).href)};
    const store = openSqliteLimits({ path: ${JSON.stringify(path)}, budget: { principalDailyMicros: 1000, dailyMicros: 20, monthlyMicros: 1000 }, quota: { userLimit: 100, globalLimit: 12, principalLimit: 100 } });
-   ${body}`], { stdio: ['ignore', 'pipe', 'inherit'] });
+   ${body}`;
+const child = (path, body) => spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', script(path, body)], { stdio: ['ignore', 'pipe', 'inherit'] });
 const output = async process => { let text = ''; process.stdout.on('data', c => { text += c; }); await once(process, 'close'); return text; };
 
 test('four processes together cannot pass the shared budget or request limit', async () => {
@@ -110,15 +136,21 @@ test('an unreadable stop switch blocks calls, and an unwritable one still stops 
   let calls = 0;
   const make = stop => createGateway({ provider: createMockProvider(() => { calls++; return { usage: { inputTokens: 700, outputTokens: 1501 } }; }), ledger: createMemoryLedger(large), stop, isEnabled: () => true, now: () => at });
   const run = g => g(brief, new AbortController().signal, 'a');
-  await assert.rejects(run(make({ isTripped: () => { throw Error('disk'); }, trip() {} })), { code: 'DISABLED' });
+  await assert.rejects(run(make({ isTripped: () => { throw Error('disk'); }, permit: () => true, trip() {} })), { code: 'DISABLED' });
+  for (const permit of [() => { throw Error('disk'); }, () => 'true', () => false, () => Promise.resolve(true)]) await assert.rejects(run(make({ isTripped: () => false, permit, trip() {} })), { code: 'DISABLED' });
   assert.equal(calls, 0);
-  const g = make({ isTripped: () => false, trip() { throw Error('disk'); } });
+  let writable = false;
+  const saved = [], g = make({ isTripped: () => false, permit: () => true, trip(reason) { if (!writable) throw Error('disk'); saved.push(reason); } });
   await run(g);
   await assert.rejects(run(g), { code: 'DISABLED' });
   assert.equal(calls, 1);
+  // The stop is passed on to other processes as soon as the file can be written again, and only once.
+  writable = true;
+  for (let i = 0; i < 2; i++) await assert.rejects(run(g), { code: 'DISABLED' });
+  assert.deepEqual(saved, ['USAGE_ABOVE_ESTIMATE']);
 });
 
-test('a locked file refuses instead of allowing, and the file is private to its owner', async () => {
+test('a locked file refuses instead of allowing', async () => {
   const path = newPath(), store = open({ path }), blocker = new DatabaseSync(path);
   blocker.exec('BEGIN IMMEDIATE');
   await assert.rejects(store.ledger.reserve({ principal: 'a', micros: 1, at }));
@@ -126,5 +158,117 @@ test('a locked file refuses instead of allowing, and the file is private to its 
   blocker.exec('ROLLBACK');
   blocker.close();
   assert.ok(await store.ledger.reserve({ principal: 'a', micros: 1, at }));
-  if (process.platform !== 'win32') assert.equal((await stat(path)).mode & 0o077, 0);
+});
+
+test('the limits file and its side files are private, and an unsafe file or folder is refused', async () => {
+  const home = join(temp, 'private');
+  await mkdir(home, { mode: 0o700 });
+  const at_ = name => join(home, name), refused = path => assert.throws(() => openSqliteLimits({ path, budget, quota }), /UNSAFE_LIMITS_FILE/);
+  const store = open({ path: at_('good.db') });
+  await store.ledger.reserve({ principal: 'a', micros: 1, at });
+  assert.deepEqual((await readdir(home)).sort(), ['good.db', 'good.db-shm', 'good.db-wal']);
+  for (const name of await readdir(home)) assert.equal((await stat(at_(name))).mode & 0o777, 0o600, name);
+  // A second connection in the same process is normal.
+  assert.deepEqual(open({ path: at_('good.db') }).ledger.totals(at), { day: 1, month: 1 });
+
+  await writeFile(at_('open.db'), '', { mode: 0o644 }); await chmod(at_('open.db'), 0o644);
+  refused(at_('open.db'));
+  assert.equal((await stat(at_('open.db'))).mode & 0o777, 0o644); // Refused, not quietly repaired.
+  await symlink(at_('missing.db'), at_('link.db'));
+  refused(at_('link.db'));
+  await assert.rejects(stat(at_('missing.db')), { code: 'ENOENT' });
+  await writeFile(at_('one.db'), '', { mode: 0o600 }); await link(at_('one.db'), at_('two.db'));
+  refused(at_('one.db'));
+  await mkdir(at_('folder.db'));
+  refused(at_('folder.db'));
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    await symlink(at_('elsewhere'), at_('side' + suffix + '.db' + suffix));
+    refused(at_('side' + suffix + '.db'));
+    await writeFile(at_('loose' + suffix + '.db' + suffix), ''); await chmod(at_('loose' + suffix + '.db' + suffix), 0o666);
+    refused(at_('loose' + suffix + '.db'));
+  }
+
+  // Others can write to the folder, or to one above it, so they could swap the file.
+  await mkdir(at_('shared')); await mkdir(at_('shared/inner'), { mode: 0o700 });
+  await chmod(at_('shared'), 0o777);
+  refused(at_('shared/x.db')); refused(at_('shared/inner/x.db'));
+  await chmod(at_('shared'), 0o1777); // Sticky, like /tmp: safe above the folder, not as the folder.
+  refused(at_('shared/x.db'));
+  open({ path: at_('shared/inner/x.db') });
+});
+
+test('a file with other contents is refused and left alone', async () => {
+  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 1', 'PRAGMA user_version = 3']) {
+    const path = newPath(), db = new DatabaseSync(path);
+    db.exec(setup); db.close(); await chmod(path, 0o600);
+    assert.throws(() => openSqliteLimits({ path, budget, quota }), /UNSUPPORTED_LIMITS_FILE/);
+    const after = new DatabaseSync(path);
+    assert.equal(after.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE name = 'stop'").get().n, 0);
+    after.close();
+  }
+});
+
+test('reservation history cannot be rewritten', async () => {
+  const path = newPath(), store = open({ path }), id = await store.ledger.reserve({ principal: 'a', micros: 7, at });
+  const db = new DatabaseSync(path), change = sql => () => db.prepare('UPDATE reservation SET ' + sql).run();
+  for (const sql of ["month = '2020-01'", "day = '2020-01-01'", "principal = 'b'", 'reserved = 0', 'reserved_at = 0', "id = 'x'"]) assert.throws(change(sql), /RESERVATION_FIXED/, sql);
+  assert.equal(store.stop.permit(id), true);
+  assert.throws(change('permitted = 0'), /RESERVATION_FIXED/);
+  await store.ledger.settle(id, 9);
+  assert.throws(change('actual = 0'), /RESERVATION_FIXED/);
+  const { reserved_at, month, reserved, permitted, actual } = db.prepare('SELECT * FROM reservation').get();
+  assert.deepEqual({ reserved_at, month, reserved, permitted, actual }, { reserved_at: at, month: '2026-12', reserved: 7, permitted: 1, actual: 9 });
+  db.close();
+});
+
+test('a permit is for one open reservation and one call', async () => {
+  const store = open(), id = await store.ledger.reserve({ principal: 'a', micros: 1, at }), done = await store.ledger.reserve({ principal: 'a', micros: 1, at });
+  assert.equal(store.stop.permit(id), true);
+  assert.throws(() => store.stop.permit(id), /RESERVATION_NOT_OPEN/);
+  await store.ledger.settle(done, 0);
+  assert.throws(() => store.stop.permit(done), /RESERVATION_NOT_OPEN/);
+  assert.throws(() => store.stop.permit('unknown'), /RESERVATION_NOT_OPEN/);
+});
+
+test('a stop from another process between the last read and the permit prevents the call', async () => {
+  const path = newPath(), large = { principalDailyMicros: 1_000_000, dailyMicros: 1_000_000, monthlyMicros: 1_000_000 }, store = open({ path, budget: large });
+  let calls = 0, lastRead = null;
+  // The other process trips the stop at the worst moment: this gateway has just read "not stopped".
+  const stop = { ...store.stop, permit: id => {
+    lastRead = store.stop.isTripped();
+    const other = spawnSync(process.execPath, ['--no-warnings', '--input-type=module', '-e', script(path, "store.stop.trip('OPERATOR'); store.close();")]);
+    assert.equal(other.status, 0, String(other.stderr));
+    return store.stop.permit(id);
+  } };
+  const g = createGateway({ provider: createMockProvider(() => { calls++; return {}; }), ledger: store.ledger, stop, isEnabled: () => true, now: () => at });
+  await assert.rejects(g({ context: 'saas', goal: 'lead', friction: 'trust', evidence: 'none' }, new AbortController().signal, 'a'), { code: 'DISABLED' });
+  assert.equal(lastRead, false);
+  assert.equal(calls, 0);
+  assert.equal(store.ledger.totals(at).day, 0);
+});
+
+test('while processes race, no permit is asked for and granted after a stop has returned', async () => {
+  const path = newPath(), watcher = open({ path });
+  // hrtime is one monotonic clock for every process on the machine.
+  const workers = [1, 2, 3].map(n => output(child(path, `
+    let lastGranted = 0n, granted = 0, refused = 0;
+    const until = Date.now() + 20_000;
+    while (refused < 3 && Date.now() < until) {
+      try {
+        const id = await store.ledger.reserve({ principal: 'p${n}', micros: 0, at: ${at} });
+        const asked = process.hrtime.bigint();
+        if (store.stop.permit(id)) { granted++; lastGranted = asked; } else refused++;
+      } catch (error) { if (!/locked|busy/i.test(error.message)) throw error; }
+      await new Promise(r => setTimeout(r, 1));
+    }
+    console.log(JSON.stringify({ granted, refused, lastGranted: String(lastGranted) }));`)));
+  const permits = new DatabaseSync(path);
+  for (let i = 0; i < 1000 && permits.prepare('SELECT COUNT(DISTINCT principal) AS n FROM reservation WHERE permitted = 1').get().n < 3; i++) await new Promise(r => setTimeout(r, 10));
+  permits.close();
+  for (let i = 0; ; i++) { try { watcher.stop.trip('OPERATOR'); break; } catch (error) { if (i > 50) throw error; } }
+  const stopped = process.hrtime.bigint();
+  for (const result of (await Promise.all(workers)).map(r => JSON.parse(r))) {
+    assert.ok(result.granted > 0 && result.refused === 3, JSON.stringify(result));
+    assert.ok(BigInt(result.lastGranted) < stopped);
+  }
 });

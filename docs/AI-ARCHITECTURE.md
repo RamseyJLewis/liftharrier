@@ -28,8 +28,9 @@ flowchart LR
 1. The worst case is reserved first: every input byte counted as a token, a fixed allowance, and the maximum output. The call is refused if it would pass the call, person, day or month limit.
 2. Reported usage replaces the reservation. If a call fails, times out or reports invalid usage, the full reservation stays charged.
 3. There is one attempt per request and no automatic retry.
-4. The emergency stop, the automatic stop and cancellation are checked before the reservation and again right before the call. Only the exact value `true` allows a call. If the second check stops it, no call is made and the reservation is released.
-5. If usage passes the estimate, or a cost cannot be recorded, the gateway trips the automatic stop. With the SQLite file, the stop survives a restart and applies to every process on the machine. A person clears it after finding the cause.
+4. The emergency stop, the automatic stop and cancellation are checked before the reservation and again right before the call. Only the exact value `true` allows a call. The second check ends with a one-time permit, described below. If it stops the call, no call is made and the reservation is released.
+5. If usage passes the estimate, or a cost cannot be recorded, the gateway trips the automatic stop. With the SQLite file, the stop survives a restart and applies to every process on the machine. A person clears it after finding the cause. If the stop cannot be saved, that gateway stays stopped and tries to save it again at the next request.
+6. The gateway compares the clock with one that nobody can set. If the clock runs more than 5 minutes ahead of real time, the gateway stops, because a later date would open a new budget early.
 
 These are application controls. A bug or a second instance could still overspend, so a real provider also needs a hard limit in the provider account where one is offered.
 
@@ -39,9 +40,19 @@ These are application controls. A bug or a second instance could still overspend
 - Reading and reserving happen in one write transaction, so several processes cannot spend the same budget.
 - If a process dies during a call, its reservation stays charged in full.
 - A locked or failing file refuses the request. The wait for a lock is at most 250 ms.
-- The file is created for its owner only. It holds caller IDs, times and amounts, never a brief, prompt or output. Request times are deleted after 60 seconds, and reservations when a new month starts, both at the next request.
+- The file holds caller IDs, times and amounts, never a brief, prompt or output.
 
-It works on one machine with a local disk, not on a network drive or across servers. AWS functions would need a store such as DynamoDB behind the same interfaces. The first tests in `tests/limit-stores.test.mjs` define what any store must do. Node marks its SQLite module as experimental in some versions, so check its status before production use.
+**Spending record.** A reservation keeps its day, month and amount for good, and a database trigger rejects changes. The actual cost is written once. If it arrives after the month ends, it counts in the month of the reservation. An unknown reservation or a second, different cost is an error that stops the gateway, so no correction is lost silently. A provider may bill a call that crosses midnight in the next period, so compare the record with the provider's bill.
+
+**Retention.** The 13 newest months with spending are kept. Older ones are deleted when the first request of a new day arrives. Counting months instead of elapsed time means that one wrong clock reading removes at most one month. Request times are deleted after 60 seconds, at the next request.
+
+**Clock.** Days only move forward. If the clock moves back to an earlier day, new calls are refused until it catches up. A forward jump is noticed while a gateway runs, but not if it happens while no gateway is running. After such a jump, the later budget opens early and calls are then refused until the real date catches up.
+
+**File safety.** The file, its `-wal`, `-shm` and `-journal` side files and every folder above it are checked when the file is opened. The file must be a regular file with one name, owned by this account and closed to everyone else (mode 0600). Its folder must belong to this account, and others must not be able to replace any folder above it. Links, other file contents and platforms without file owners are refused. An unsafe file is not repaired, because its contents may already have been changed. Anyone with this account or administrator rights can still change the file.
+
+**Stopping several processes.** Before each call, the gateway asks the stop switch for a permit. Permits and stops need the same write lock, so they happen in one order for every process. Once `trip` returns, no process gets a new permit. A call that was permitted earlier may still go out, and a process that was paused right after its permit may send it late. The stop cannot recall these calls. The `permitted` column shows which calls they could be. The `isEnabled` setting has no such order between processes, so an operator who needs to stop all of them should trip the shared stop.
+
+It works on one machine with a local disk, not on a network drive or across servers. AWS functions would need a store such as DynamoDB. The permit is synchronous today, so that also needs a small interface change and a new check after the wait. The first tests in `tests/limit-stores.test.mjs` define what any store must do. Node marks its SQLite module as experimental in some versions, so check its status before production use.
 
 ## Enabling a provider later
 `createGateway` rejects every provider whose kind is not `mock`, and there is no setting that changes this. Enabling one takes a reviewed code change plus all of these:
@@ -53,7 +64,7 @@ It works on one machine with a local disk, not on a network drive or across serv
 
 ## Known limits
 - The in-memory quota and ledger are for development. They reset on restart, are not shared between instances and are not production cost controls. The SQLite file fixes this for one machine only.
-- A stop that arrives after a call has started does not recall it. That call stays charged.
+- A stop that arrives after a call was permitted does not recall it. That call stays charged.
 - A call that ignores cancellation holds its slot until it ends. Synchronous code cannot be interrupted without a separate worker.
 - Mock prices are invented to test arithmetic. They are not vendor prices.
 - A provider that wrongly marks itself `mock` would pass the check, so adapters need code review.

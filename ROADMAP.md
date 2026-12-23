@@ -80,4 +80,5 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 
 ## Sprint 14: durable limits
 - [x] Quota, budget and automatic stop survive a restart and are shared by processes on one machine. Tests cover four competing processes, a killed process, a locked file and a stop after restart.
+- [x] Review fixes: costs that arrive after a month ends are kept, unsafe files are refused, clock jumps stop calls, and a stop from one process prevents new calls in all of them.
 - [ ] A store shared by several machines, chosen with the hosting design. Provider-side limits and all other provider gates remain open.

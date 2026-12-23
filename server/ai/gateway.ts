@@ -10,6 +10,8 @@ import type { StopReason, StopSwitch } from './stop.ts';
 
 const MAX_OUTPUT_BYTES = 12_288;
 const REQUEST_OVERHEAD_TOKENS = 512;
+// A larger forward jump could open the next day's or month's budget early.
+const MAX_CLOCK_JUMP_MS = 300_000;
 
 // Metadata only: no brief, prompt, output, principal or provider message.
 export type GatewayEvent = Readonly<{ provider: string; promptVersion: string; outcome: 'OK' | GatewayCode; reservedMicros: number; chargedMicros: number }>;
@@ -22,6 +24,8 @@ export type GatewayConfig = Readonly<{
   // Tripped by the gateway itself. Share it so that a restart or second process stays stopped.
   stop?: StopSwitch;
   now?: () => number;
+  // Milliseconds from a clock that nobody can set. Compared with now() to notice a jump.
+  elapsed?: () => number;
   maxOutputTokens?: number;
   maxCallMicros?: number;
   onEvent?: (event: GatewayEvent) => void;
@@ -47,7 +51,7 @@ function parseProposals(text: unknown): unknown {
   } catch { throw new GatewayError('INVALID_OUTPUT'); }
 }
 
-export function createGateway({ provider, ledger, isEnabled, stop = createMemoryStop(), now = Date.now, maxOutputTokens = 1500, maxCallMicros = 50_000, onEvent }: GatewayConfig) {
+export function createGateway({ provider, ledger, isEnabled, stop = createMemoryStop(), now = Date.now, elapsed = () => performance.now(), maxOutputTokens = 1500, maxCallMicros = 50_000, onEvent }: GatewayConfig) {
   // There is deliberately no option that allows a paid provider. Enabling one needs a reviewed
   // code change, founder approval and a budget.
   if (provider.kind !== 'mock') throw Error('PAID_PROVIDER_NOT_AUTHORIZED');
@@ -56,8 +60,15 @@ export function createGateway({ provider, ledger, isEnabled, stop = createMemory
   boundedInt(provider.price.outputMicrosPerMillion, 0, 1_000_000_000);
   boundedInt(maxOutputTokens, 1, 8000); boundedInt(maxCallMicros, 0, 10_000_000);
   // Kept as well as the switch, so this gateway stops even if the switch cannot be written.
-  let halted = false;
-  const halt = (reason: StopReason) => { halted = true; try { stop.trip(reason); } catch { /* already stopped here */ } };
+  let halted = false, unsaved: StopReason | null = null;
+  const save = () => { if (unsaved !== null) try { stop.trip(unsaved); unsaved = null; } catch { /* stopped here, and tried again at the next request */ } };
+  const halt = (reason: StopReason) => { halted = true; unsaved ??= reason; save(); };
+  const startedAt = now(), startedElapsed = elapsed();
+  const readClock = () => {
+    const at = now(), ahead = (at - startedAt) - (elapsed() - startedElapsed);
+    if (!(ahead <= MAX_CLOCK_JUMP_MS)) { halt('CLOCK_JUMPED'); throw new GatewayError('DISABLED'); }
+    return at;
+  };
 
   return async function generate(input: Brief, signal: AbortSignal, principal: string): Promise<unknown> {
     const brief = validateBrief(input), request = buildRequest(brief, maxOutputTokens);
@@ -72,16 +83,19 @@ export function createGateway({ provider, ledger, isEnabled, stop = createMemory
       return halted || !enabled ? 'DISABLED' : signal.aborted ? 'TIMEOUT' : null;
     };
     const run = async () => {
+      save();
       const blocked = stopReason();
       if (blocked) throw new GatewayError(blocked);
       if (reserved > maxCallMicros) throw new GatewayError('BUDGET_EXCEEDED');
       let reservation: string | null;
-      try { reservation = await ledger.reserve({ principal, micros: reserved, at: now() }); } catch { throw new GatewayError('DISABLED'); }
+      try { reservation = await ledger.reserve({ principal, micros: reserved, at: readClock() }); } catch { throw new GatewayError('DISABLED'); }
       if (reservation === null) throw new GatewayError('BUDGET_EXCEEDED');
       charged = reserved;
-      // Things can change while the ledger answers, so check again right before the call.
-      // There is no await between this check and the provider call.
-      const stopped = stopReason();
+      // Things can change while the ledger answers, so check again right before the call. The permit
+      // comes last, because it settles the order against a stop from any other process.
+      // There is no await between here and the provider call.
+      let stopped = stopReason();
+      if (!stopped) try { if (stop.permit(reservation) !== true) stopped = 'DISABLED'; } catch { stopped = 'DISABLED'; }
       if (stopped) {
         // No call was made, so release the reservation. If that fails, it stays charged.
         try { await ledger.settle(reservation, 0); charged = 0; } catch { halt('COST_NOT_RECORDED'); }
