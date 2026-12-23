@@ -1,6 +1,6 @@
 // Mock-only request boundary; not a running server or a production auth system.
 // The trusted runtime supplies authentication and enforces its own ingress/request limits.
-import { MAX_REQUEST_BYTES, validateApprovedBrief, validateIdeas, generateIdeas } from '../demo/core.mjs';
+import { MAX_REQUEST_BYTES, validateApprovedBrief, validateIdeas, generateIdeas, measurementContract } from '../demo/core.mjs';
 
 type Brief = { context: string; goal: string; friction: string };
 type Config = {
@@ -72,7 +72,8 @@ export function createMockService({authenticate,mock=generateIdeas,now=Date.now,
     try { principal = authenticate(request); } catch { return invalid('UNAUTHORIZED'); }
     if (typeof principal !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(principal)) return invalid('UNAUTHORIZED');
     if (request.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'application/json') return invalid('UNSUPPORTED_MEDIA');
-    const timestamp = now();
+    let timestamp: number;
+    try { timestamp = now(); } catch { return invalid('BUSY'); }
     if (!Number.isFinite(timestamp)) return invalid('BUSY');
     if (timestamp >= started + 60_000) { started=timestamp; globalUsage=0; usage.clear(); }
     const count=usage.get(principal)??0;
@@ -90,7 +91,7 @@ export function createMockService({authenticate,mock=generateIdeas,now=Date.now,
       try { raw=await mock(input.brief,controller.signal); }
       catch { return invalid('MOCK_FAILED'); }
       if (controller.signal.aborted) return invalid('TIMEOUT');
-      try { return response({schema:'harrier-ideate-draft/2',mode:'server-mock',brief:input.brief,ideas:validateIdeas(raw,input.brief)}); }
+      try { return response({schema:'harrier-ideate-draft/3',mode:'server-mock',brief:input.brief,measurement:measurementContract(input.brief),ideas:validateIdeas(raw,input.brief)}); }
       catch { return invalid('INVALID_MOCK_OUTPUT'); }
     })();
     // A timed-out mock that ignores cancellation holds its slot until it truly settles.
@@ -102,3 +103,4 @@ export function createMockService({authenticate,mock=generateIdeas,now=Date.now,
     try { return await Promise.race([settled,deadline]); } finally { clearTimeout(timer!); }
   };
 }
+
