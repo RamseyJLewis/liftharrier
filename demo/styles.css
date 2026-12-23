@@ -38,3 +38,5 @@ details pre{margin-top:10px}
 #elements legend{padding:0 6px;font-size:14px;color:var(--mist)}
 #elements .help{margin-top:0}
 #elementFields{display:grid;gap:12px;margin-top:12px}
+
+.tagline{margin-top:14px;font-size:1.2rem;color:var(--ice)}
