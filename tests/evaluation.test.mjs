@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,9 @@ import { TEMPLATES } from '../demo/templates.mjs';
 import { CONTROLS } from '../evaluation/controls.mjs';
 import { buildCorpus } from '../evaluation/corpus.mjs';
 import { COLUMNS, parseCsv, readWorksheet, reviewerGuide, toCsv, worksheetCsv } from '../evaluation/worksheet.mjs';
+import { sameFields } from '../evaluation/csv.mjs';
+import { orderFor } from '../evaluation/order.mjs';
+import { NOT_THESE_IDEAS, restoreAnswers } from '../evaluation/progress.mjs';
 import { reviewPage } from '../evaluation/review-page.mjs';
 import { decide, summarize, weightedKappa } from '../evaluation/summary.mjs';
 
@@ -59,9 +62,9 @@ test('review page is self-contained, runs only its own code and reveals nothing 
   assert.ok(page.includes(`default-src 'none'; style-src '${sha(style)}'; script-src '${sha(script)}'`));
   assert.doesNotMatch(page, /https?:|\bfetch\s*\(|XMLHttpRequest|localStorage|sessionStorage|innerHTML|<(?:link|img|iframe)\b/);
   const data = JSON.parse(/id="data">([\s\S]*?)<\/script>/.exec(page)[1]);
-  assert.deepEqual(data.rows, core.entries.map(({ rowId, content }) => ({ rowId, content })));
+  assert.deepEqual(data.rows, orderFor(core.entries, 'R1').map(({ rowId, content }) => ({ rowId, content })));
   // "reserve" and "control" are ordinary words, so check the exact hidden values instead.
-  for (const hidden of ['"flaw"', '"split"', '"kind"', '"group"', '"calibration"', '"reserve"', ...CONTROLS.map(c => c.id), ...Object.values(TEMPLATES).flat().map(t => t.id)]) assert.ok(!page.includes(hidden), hidden);
+  for (const hidden of ['"flaw"', '"split"', '"kind"', '"group":', '"calibration"', '"reserve"', ...CONTROLS.map(c => c.id), ...Object.values(TEMPLATES).flat().map(t => t.id)]) assert.ok(!page.includes(hidden), hidden);
 });
 
 test('worksheet survives a spreadsheet round trip and rejects changed or incomplete content', () => {
@@ -78,6 +81,66 @@ test('worksheet survives a spreadsheet round trip and rejects changed or incompl
   assert.throws(() => parseCsv('"open'), /INVALID_CSV/);
   assert.throws(() => parseCsv('"a"b,c'), /INVALID_CSV/);
   assert.deepEqual(parseCsv('a,"b ""c"", d"\r\n"",e'), [['a', 'b "c", d'], ['', 'e']]);
+});
+
+test('exported cells cannot start a spreadsheet formula and read back exactly', () => {
+  const active = ['=1+1', '+1', '-1', '@SUM(A1)', ' =1', '\t=1', '\r=1', '\n=1', '\tplain', '\u00a0=1', '\u200b=1', '\uFEFF=1', '\uFF1D1', '\uFF0B1', '\uFF0D1', '\uFF201', '=HYPERLINK("x","y")', "'=1", "''=1", "' @a", '-'];
+  const plain = ['', "'", "'quoted'", "it's 2 - 1 = 1", 'a=1', ' plain', 'a@b', '2', "''"];
+  for (const value of active) {
+    const csv = toCsv([['id', value]]);
+    assert.ok(csv.startsWith('"id","\''), JSON.stringify(value));
+    assert.deepEqual(parseCsv(csv), [['id', value]]);
+  }
+  for (const value of plain) assert.equal(toCsv([['id', value]]), '"id","' + value + '"\r\n');
+  // Every short mix of the characters that matter is written safely and read back unchanged.
+  const alphabet = ["'", '=', '-', ' ', '\t', '\n', '"', ',', 'a'];
+  let mixes = [''];
+  for (let length = 1; length <= 4; length++) {
+    mixes = mixes.flatMap(m => alphabet.map(c => m + c));
+    for (const m of mixes) {
+      const csv = toCsv([['id', m]]);
+      assert.deepEqual(parseCsv(csv), [['id', m]]);
+      assert.doesNotMatch(csv.slice('"id","'.length), /^\s*[=+\-@]/);
+    }
+  }
+  // The ideas themselves never need protection, so worksheets hold no stray apostrophes.
+  assert.doesNotMatch(worksheetCsv(buildCorpus('full')), /"'/);
+  const note = '=1+1, see "row"';
+  const rows = parseCsv(sheet(core));
+  rows[1][COLUMNS.length - 1] = note;
+  assert.equal(readWorksheet(toCsv(rows), core).get(rows[1][0]).notes, note);
+});
+
+test('a progress file must match the page field by field', async () => {
+  const data = JSON.parse(/id="data">([\s\S]*?)<\/script>/.exec(await reviewPage(core, 'R2'))[1]);
+  const restore = rows => restoreAnswers(rows, data, sameFields), good = () => parseCsv(sheet(core, honest));
+  const answers = restore(good());
+  assert.deepEqual(answers.map(a => Object.values(a.scores).join('')), data.rows.map(({ rowId }) => { const e = core.entries.find(x => x.rowId === rowId); return keys.map(k => honest(e, k)).join(''); }));
+  const refused = change => { const rows = good(); change(rows); assert.throws(() => restore(rows), new RegExp(NOT_THESE_IDEAS)); };
+  // These headers have the right joined text but the wrong fields.
+  refused(rows => { rows[0].splice(0, 2, rows[0][0] + '\n' + rows[0][1]); });
+  refused(rows => { rows[0].splice(0, 2, rows[0][0] + '\n' + rows[0][1]); for (const row of rows.slice(1)) row.pop(); });
+  refused(rows => { rows[0].push(''); });
+  refused(rows => { rows[1].push(''); });
+  refused(rows => { rows[1][4] += '.'; });
+  refused(rows => { rows[2] = rows[1]; });
+  refused(rows => { rows.pop(); });
+  refused(rows => { rows[1][COLUMNS.indexOf(keys[0])] = '3'; });
+  refused(rows => { rows[1][COLUMNS.length - 1] = 'x'.repeat(1001); });
+  refused(rows => { rows.length = 0; });
+});
+
+test('paired reviewers get opposite orders of the same ideas', () => {
+  const ids = r => orderFor(core.entries, r).map(e => e.rowId), sorted = core.entries.map(e => e.rowId);
+  assert.deepEqual(ids('R2'), ids('R1').reverse());
+  assert.deepEqual(ids('R4'), ids('R3').reverse());
+  assert.notDeepEqual(ids('R3'), ids('R1'));
+  assert.notDeepEqual(ids('R3'), ids('R2'));
+  for (const r of ['R1', 'R2', 'R3', 'R4']) assert.deepEqual(ids(r).sort(), sorted);
+  assert.deepEqual(core.entries.map(e => e.rowId), sorted);
+  assert.throws(() => orderFor(core.entries, 'Jane'), /INVALID_REVIEWER/);
+  // Any copy can be summarized, whatever its order.
+  assert.deepEqual([...readWorksheet(sheet(core), core).keys()], ids('R1'));
 });
 
 test('weighted kappa matches hand-worked values', () => {
@@ -121,10 +184,12 @@ test('command line builds, refuses to overwrite, and summarizes', async () => {
   try {
     const out = join(temp, 'review');
     execFileSync(process.execPath, [cli, 'build', 'core', out]);
-    assert.equal(await readFile(join(out, 'worksheet.csv'), 'utf8'), worksheetCsv(core));
-    assert.equal(await readFile(join(out, 'review.html'), 'utf8'), await reviewPage(core));
+    assert.equal(await readFile(join(out, 'worksheet-R2.csv'), 'utf8'), worksheetCsv(core, 'R2'));
+    assert.equal(await readFile(join(out, 'review-R2.html'), 'utf8'), await reviewPage(core, 'R2'));
+    assert.deepEqual((await readdir(out)).sort(), ['GUIDE.md', 'review-R1.html', 'review-R2.html', 'worksheet-R1.csv', 'worksheet-R2.csv']);
+    assert.equal(spawnSync(process.execPath, [cli, 'build', 'core', join(temp, 'one'), '1']).status, 1);
     assert.equal(spawnSync(process.execPath, [cli, 'build', 'core', out]).status, 1);
-    const blank = spawnSync(process.execPath, [cli, 'summarize', 'core', 'R1=' + join(out, 'worksheet.csv')], { encoding: 'utf8' });
+    const blank = spawnSync(process.execPath, [cli, 'summarize', 'core', 'R1=' + join(out, 'worksheet-R1.csv')], { encoding: 'utf8' });
     assert.equal(blank.status, 1);
     assert.match(blank.stderr, /R1: WORKSHEET_INCOMPLETE/);
     await writeFile(join(out, 'done.csv'), sheet(core, honest));
