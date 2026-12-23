@@ -76,6 +76,60 @@ test('emergency stop is read on every call and fails closed', async () => {
   assert.equal(s.calls(), 1);
 });
 
+test('a stop, cancellation or halt that arrives during reservation prevents the call', async () => {
+  const pausable = () => {
+    const inner = createMemoryLedger(limits), waiting = [];
+    return { waiting, totals: inner.totals, settle: inner.settle, reserve: async entry => { const id = await inner.reserve(entry); await new Promise(r => waiting.push(r)); return id; } };
+  };
+  const tick = () => new Promise(r => setImmediate(r));
+
+  let read = () => true;
+  for (const [stopped, code] of [[() => false, 'DISABLED'], [() => { throw Error('flag store down'); }, 'DISABLED']]) {
+    read = () => true;
+    const ledger = pausable(), s = setup({ ledger, isEnabled: () => read() });
+    const run = fails(s.run(), code);
+    await tick();
+    read = stopped;
+    ledger.waiting[0]();
+    await run;
+    assert.equal(s.calls(), 0);
+    // No call was made, so the reservation is released.
+    assert.equal(ledger.totals(at).day, 0);
+    assert.equal(s.events[0].chargedMicros, 0);
+  }
+
+  const controller = new AbortController(), ledger = pausable(), cancelled = setup({ ledger });
+  const run = fails(cancelled.run(controller.signal), 'TIMEOUT');
+  await tick();
+  controller.abort();
+  ledger.waiting[0]();
+  await run;
+  assert.equal(cancelled.calls(), 0);
+  assert.equal(ledger.totals(at).day, 0);
+
+  // The first call reports usage above its ceiling while the second still waits for its reservation.
+  const shared = pausable(), over = setup({ ledger: shared, respond: () => ({ usage: { inputTokens: 700, outputTokens: 1501 } }) });
+  const first = over.run(), second = fails(over.run(), 'DISABLED');
+  await tick();
+  shared.waiting[0]();
+  await first;
+  shared.waiting[1]();
+  await second;
+  assert.equal(over.calls(), 1);
+  assert.equal(shared.totals(at).day, costMicros(price, 700, 1501));
+});
+
+test('a reservation that cannot be released stays charged and stops the gateway', async () => {
+  let on = true;
+  const s = setup({ isEnabled: () => on, ledger: { reserve: async () => { on = false; return 'x'; }, settle: async () => { throw Error('store down'); } } });
+  await fails(s.run(), 'DISABLED');
+  assert.equal(s.calls(), 0);
+  assert.equal(s.events[0].chargedMicros, s.events[0].reservedMicros);
+  on = true;
+  await fails(s.run(), 'DISABLED');
+  assert.equal(s.calls(), 0);
+});
+
 test('budget is reserved before the call, so concurrent calls cannot pass the limit together', async () => {
   const reserved = costMicros(price, inputTokenCeiling(buildRequest(brief, 1500)), 1500);
   const waiting = [];
