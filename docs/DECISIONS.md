@@ -42,3 +42,8 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Context.** Node runs the server files by removing types, so type errors were never checked.
 
 **Decision.** Pin `typescript` and `@types/node`, install without scripts, and type-check in CI. The product still has no runtime dependency.
+
+## LH-009: One optional skill package built from product code
+**Decision.** Build a single Agent Skills folder for every agent and copy the checker rules from the app at build time. Keep agent-specific settings out until a test shows they are needed. Publish nothing before the MVP.
+
+**Consequence.** The skill and app apply the same rules. See [agent skill](AGENT-SKILL.md).

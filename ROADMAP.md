@@ -59,3 +59,7 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] Paid providers are rejected in code. Tests scan server files for network calls, secrets and vendor names.
 - [x] Type checking in CI.
 - [ ] Real authentication, shared quota and ledger, provider choice, budget and evaluation. All need separate approval.
+
+## Sprint 10: optional agent skill design
+- [x] Buildable skill package with a local checker that reuses the app rules. See [agent skill](docs/AGENT-SKILL.md).
+- [ ] Test in each agent, add a license file, and decide between free and paid distribution. Nothing is installed or published.

@@ -35,3 +35,6 @@ A template, or later a model, may write only a **proposal**: title, variant, rat
 
 ### AI layer
 `server/ai/` holds a provider-neutral gateway with budgets, an emergency stop and output checks. It runs only mock providers and rejects paid ones. See [AI architecture](docs/AI-ARCHITECTURE.md).
+
+### Optional agent skill
+`node scripts/build-skill.mjs <new-folder>` packages a skill for coding agents. It is a draft and is not published. See [agent skill](docs/AGENT-SKILL.md).
