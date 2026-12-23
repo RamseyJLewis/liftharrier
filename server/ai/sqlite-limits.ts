@@ -64,11 +64,13 @@ export function openSqliteLimits({ path, budget, quota }: SqliteLimitsConfig) {
   const number = (sql: string, ...values: (string | number)[]) => Number(db.prepare(sql).get(...values)?.value ?? 0);
 
   try {
-    // Waiting for another process blocks this one, so the wait is short. A timeout refuses the request.
-    db.exec('PRAGMA busy_timeout = 250; PRAGMA synchronous = FULL;');
+    // Starting serves no request yet, so it may wait longer for a process that is creating the file.
+    db.exec('PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;');
     if (db.prepare('PRAGMA journal_mode = WAL').get()?.journal_mode !== 'wal') throw Error('UNSUPPORTED_LIMITS_FILE');
-    transaction(() => {
-      const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
+    const readVersion = () => Number(db.prepare('PRAGMA user_version').get()?.user_version);
+    // An existing file needs no write lock, so a process can start while others are busy.
+    if (readVersion() !== SCHEMA_VERSION) transaction(() => {
+      const version = readVersion(); // Again, because another process may have created it meanwhile.
       if (version === SCHEMA_VERSION) return;
       // Never adopt a file with other contents, including one from an earlier layout.
       if (version !== 0 || number('SELECT COUNT(*) AS value FROM sqlite_schema') !== 0) throw Error('UNSUPPORTED_LIMITS_FILE');
@@ -88,6 +90,8 @@ export function openSqliteLimits({ path, budget, quota }: SqliteLimitsConfig) {
         PRAGMA user_version = ${SCHEMA_VERSION};`);
     });
     file.verify();
+    // From here a wait blocks requests, so it is short. A timeout refuses the request.
+    db.exec('PRAGMA busy_timeout = 250;');
   } catch (error) { db.close(); throw error; }
 
   const readClock = (name: string) => { const value = db.prepare('SELECT value FROM clock WHERE name = ?').get(name)?.value; return typeof value === 'string' ? value : null; };
