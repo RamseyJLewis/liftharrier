@@ -1,0 +1,88 @@
+// One controlled path from a validated brief to checked proposals. Only mock providers can run.
+import { validateBrief, validateProposals } from '../../demo/core.mjs';
+import { costMicros } from './budget.ts';
+import type { BudgetLedger } from './budget.ts';
+import { GatewayError, boundedInt } from './contract.ts';
+import type { Brief, GatewayCode, ModelRequest, ModelResult, Provider } from './contract.ts';
+import { buildRequest } from './prompt.ts';
+
+const MAX_OUTPUT_BYTES = 12_288;
+const REQUEST_OVERHEAD_TOKENS = 512;
+
+// Metadata only: no brief, prompt, output, principal or provider message.
+export type GatewayEvent = Readonly<{ provider: string; promptVersion: string; outcome: 'OK' | GatewayCode; reservedMicros: number; chargedMicros: number }>;
+
+export type GatewayConfig = Readonly<{
+  provider: Provider;
+  ledger: BudgetLedger;
+  // Emergency stop, read before every call. Anything except true stops new calls.
+  isEnabled: () => boolean;
+  now?: () => number;
+  maxOutputTokens?: number;
+  maxCallMicros?: number;
+  onEvent?: (event: GatewayEvent) => void;
+}>;
+
+// A token covers at least one byte in the tokenizers this is meant for, so bytes give an upper
+// estimate without a vendor tokenizer. Confirm this for any real provider before enabling it.
+export function inputTokenCeiling(request: ModelRequest): number {
+  return new TextEncoder().encode(request.system + request.user + JSON.stringify(request.outputSchema)).byteLength + REQUEST_OVERHEAD_TOKENS;
+}
+
+const tokenCount = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= 10_000_000;
+
+function parseProposals(text: unknown): unknown {
+  if (typeof text !== 'string' || text.length > MAX_OUTPUT_BYTES || new TextEncoder().encode(text).byteLength > MAX_OUTPUT_BYTES) throw new GatewayError('INVALID_OUTPUT');
+  try {
+    const body: unknown = JSON.parse(text);
+    if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).join() !== 'proposals') throw Error();
+    return validateProposals((body as { proposals: unknown }).proposals);
+  } catch { throw new GatewayError('INVALID_OUTPUT'); }
+}
+
+export function createGateway({ provider, ledger, isEnabled, now = Date.now, maxOutputTokens = 1500, maxCallMicros = 50_000, onEvent }: GatewayConfig) {
+  // There is deliberately no option that allows a paid provider. Enabling one needs a reviewed
+  // code change, founder approval and a budget.
+  if (provider.kind !== 'mock') throw Error('PAID_PROVIDER_NOT_AUTHORIZED');
+  if (!/^[a-z0-9-]{1,64}$/.test(provider.id) || typeof provider.generate !== 'function' || typeof isEnabled !== 'function') throw Error('INVALID_SERVICE_CONFIG');
+  boundedInt(provider.price.inputMicrosPerMillion, 0, 1_000_000_000);
+  boundedInt(provider.price.outputMicrosPerMillion, 0, 1_000_000_000);
+  boundedInt(maxOutputTokens, 1, 8000); boundedInt(maxCallMicros, 0, 10_000_000);
+  let halted = false;
+
+  return async function generate(input: Brief, signal: AbortSignal, principal: string): Promise<unknown> {
+    const brief = validateBrief(input), request = buildRequest(brief, maxOutputTokens);
+    const inputCeiling = inputTokenCeiling(request), reserved = costMicros(provider.price, inputCeiling, maxOutputTokens);
+    let charged = 0;
+    const report = (outcome: GatewayEvent['outcome']) => {
+      try { onEvent?.({ provider: provider.id, promptVersion: request.promptVersion, outcome, reservedMicros: reserved, chargedMicros: charged }); } catch { /* reporting must not change the result */ }
+    };
+    const run = async () => {
+      let enabled = false;
+      try { enabled = isEnabled() === true; } catch { /* stays stopped */ }
+      if (halted || !enabled) throw new GatewayError('DISABLED');
+      if (signal.aborted) throw new GatewayError('TIMEOUT');
+      if (reserved > maxCallMicros) throw new GatewayError('BUDGET_EXCEEDED');
+      let reservation: string | null;
+      try { reservation = await ledger.reserve({ principal, micros: reserved, at: now() }); } catch { throw new GatewayError('DISABLED'); }
+      if (reservation === null) throw new GatewayError('BUDGET_EXCEEDED');
+      // From here the full reservation stays charged unless the provider reports valid usage.
+      charged = reserved;
+      let result: ModelResult;
+      // Exactly one attempt. A retry could charge twice for one request.
+      try { result = await provider.generate(request, signal); } catch { throw new GatewayError(signal.aborted ? 'TIMEOUT' : 'PROVIDER_FAILED'); }
+      const usage = result?.usage;
+      if (!usage || !tokenCount(usage.inputTokens) || !tokenCount(usage.outputTokens)) throw new GatewayError('PROVIDER_FAILED');
+      const actual = costMicros(provider.price, usage.inputTokens, usage.outputTokens);
+      // Usage above the ceiling means the cost estimate is wrong, so stop before the next call.
+      if (usage.inputTokens > inputCeiling || usage.outputTokens > maxOutputTokens) halted = true;
+      try { await ledger.settle(reservation, actual); charged = actual; } catch { halted = true; }
+      if (signal.aborted) throw new GatewayError('TIMEOUT');
+      if (result.status === 'refused') throw new GatewayError('PROVIDER_REFUSED');
+      if (result.status !== 'completed') throw new GatewayError('INVALID_OUTPUT');
+      return parseProposals(result.text);
+    };
+    try { const proposals = await run(); report('OK'); return proposals; }
+    catch (error) { const known = error instanceof GatewayError ? error : new GatewayError('PROVIDER_FAILED'); report(known.code); throw known; }
+  };
+}

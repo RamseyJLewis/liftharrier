@@ -27,3 +27,18 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Context.** 81 ideas share 33 templates. Treating rows as independent would overstate how much was reviewed.
 
 **Decision.** Split and count by template, use the worst row, and report agreement and controls without an overall score.
+
+## LH-006: One provider-neutral gateway, mock only
+**Decision.** Adapters implement one small interface without vendor types. The gateway owns the emergency stop, budget, single attempt and output checks. Paid providers are rejected in code, with no setting to allow them.
+
+**Consequence.** Connecting a provider needs a visible code change and approval. See [AI architecture](AI-ARCHITECTURE.md).
+
+## LH-007: Reserve the worst-case cost before every call
+**Decision.** Charge the full estimate first and lower it only when valid usage is reported.
+
+**Consequence.** Failed calls can count for more than they cost. That is preferred to spending more than the limit.
+
+## LH-008: TypeScript as a locked development dependency
+**Context.** Node runs the server files by removing types, so type errors were never checked.
+
+**Decision.** Pin `typescript` and `@types/node`, install without scripts, and type-check in CI. The product still has no runtime dependency.

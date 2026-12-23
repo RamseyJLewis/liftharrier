@@ -53,3 +53,9 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] One rubric with 0, 1 and 2 anchors for the packet and the worksheet.
 - [x] CSV worksheets for spreadsheets, hidden flawed controls, template-level split and counts, sheet validation, agreement and fixed decision rules. No overall score.
 - [ ] Two practitioners score the core set. Set kappa thresholds before that review starts.
+
+## Sprint 9: provider-independent AI layer (mock only)
+- [x] Provider contract, fixed prompt, sliding-window quota, reserve-then-settle budget, emergency stop, one attempt and strict output checks. See [AI architecture](docs/AI-ARCHITECTURE.md).
+- [x] Paid providers are rejected in code. Tests scan server files for network calls, secrets and vendor names.
+- [x] Type checking in CI.
+- [ ] Real authentication, shared quota and ledger, provider choice, budget and evaluation. All need separate approval.
