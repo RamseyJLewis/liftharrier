@@ -36,7 +36,10 @@ function parseProposals(text: unknown): unknown {
   try {
     const body: unknown = JSON.parse(text);
     if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(body).join() !== 'proposals') throw Error();
-    return validateProposals((body as { proposals: unknown }).proposals);
+    const proposals = validateProposals((body as { proposals: unknown }).proposals);
+    // The request asks for exactly three, so fewer means the provider did not follow it.
+    if (proposals.length !== 3) throw Error();
+    return proposals;
   } catch { throw new GatewayError('INVALID_OUTPUT'); }
 }
 

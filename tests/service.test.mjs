@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockService } from '../server/ideate-service.ts';
-import { approveBrief, previewBrief, assembleProposals, templateProposals, MAX_REQUEST_BYTES, localDraft, validateLocalDraft } from '../demo/core.mjs';
+import { approveBrief, previewBrief, assembleProposals, templateProposals, validateBrief, MAX_REQUEST_BYTES, localDraft, validateLocalDraft } from '../demo/core.mjs';
 const brief={context:'saas',goal:'lead',friction:'clarity',evidence:'none'};
 const approved=approveBrief(previewBrief(brief),true);
 // This is ONLY the synthetic test authentication stub, not production authentication.
@@ -11,7 +11,7 @@ const service=(opts={})=>createMockService({authenticate:auth,...opts});
 const code=async(res,status,error)=>{assert.equal(res.status,status);assert.deepEqual(await res.json(),{error});assert.equal(res.headers.get('cache-control'),'no-store');};
 test('authorized mock returns only validated structured text, not evidence or live AI',async()=>{
  const result=await service()(request());assert.equal(result.status,200);const body=await result.json();
- assert.equal(body.schema,'harrier-ideate-draft/4');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,brief);assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
+ assert.equal(body.schema,'harrier-ideate-draft/5');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,validateBrief(brief));assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
  assert.equal(result.headers.get('cache-control'),'no-store');
 });
 test('auth, method, content type and approved schema fail closed before mock invocation',async()=>{

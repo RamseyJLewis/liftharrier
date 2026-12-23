@@ -1,5 +1,5 @@
 // Synthetic, consent-previewed inputs only. No arbitrary page text or identifiers.
-import { selectTemplates, effortRank } from './templates.mjs';
+import { ELEMENTS, ELEMENT_STATES, effortRank, relevantElements, ruledOut, selectTemplates } from './templates.mjs';
 import { textProblems, nearDuplicate } from './text-policy.mjs';
 
 const pageLabels = Object.freeze({ ecommerce: 'product page', saas: 'SaaS landing page', content: 'content page' });
@@ -34,8 +34,8 @@ const evidenceLevels = Object.freeze({
   })
 });
 
-export const BRIEF_SCHEMA = 'harrier-ideate-brief/2';
-export const DRAFT_SCHEMA = 'harrier-ideate-draft/4';
+export const BRIEF_SCHEMA = 'harrier-ideate-brief/3';
+export const DRAFT_SCHEMA = 'harrier-ideate-draft/5';
 export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/2';
 export const CONTEXTS = Object.freeze(Object.keys(pageLabels));
 export const GOALS = Object.freeze(Object.keys(metricMap));
@@ -54,20 +54,25 @@ function strictRecord(value, keys, code = 'INVALID_SCHEMA') {
   return Object.fromEntries(actual.map(k => [k, descriptors[k].value]));
 }
 
-function strictTriple(value, code) {
-  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length !== 3) throw Error(code);
+function strictList(value, min, max, code) {
+  if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype || value.length < min || value.length > max) throw Error(code);
   const descriptors = Object.getOwnPropertyDescriptors(value);
-  if (Reflect.ownKeys(descriptors).length !== 4) throw Error(code);
-  return [0, 1, 2].map(i => {
+  if (Reflect.ownKeys(descriptors).length !== value.length + 1) throw Error(code);
+  return Array.from({ length: value.length }, (_, i) => {
     if (!descriptors[i] || !Object.hasOwn(descriptors[i], 'value')) throw Error(code);
     return descriptors[i].value;
   });
 }
 
+// elements is optional. Anything the author has not stated is unknown, never assumed.
 export function validateBrief(value) {
-  const b = strictRecord(value, ['context', 'goal', 'friction', 'evidence']);
+  const stated = value !== null && typeof value === 'object' && Object.hasOwn(value, 'elements');
+  const b = strictRecord(value, ['context', 'goal', 'friction', 'evidence', ...(stated ? ['elements'] : [])]);
   if (!CONTEXTS.includes(b.context) || !GOALS.includes(b.goal) || !FRICTIONS.includes(b.friction) || !EVIDENCE_LEVELS.includes(b.evidence)) throw Error('INVALID_BRIEF');
-  return { context: b.context, goal: b.goal, friction: b.friction, evidence: b.evidence };
+  const brief = { context: b.context, goal: b.goal, friction: b.friction, evidence: b.evidence }, keys = relevantElements(brief);
+  const elements = stated ? strictRecord(b.elements, keys) : {};
+  if (stated && keys.some(k => !ELEMENT_STATES.includes(elements[k]))) throw Error('INVALID_BRIEF');
+  return { ...brief, elements: Object.fromEntries(keys.map(k => [k, elements[k] ?? 'unknown'])) };
 }
 
 export function previewBrief(input) {
@@ -90,16 +95,17 @@ export function validateApprovedBrief(input) {
 export const PROPOSAL_LIMITS = Object.freeze({ title: 100, variant: 300, rationale: 300, requires: 200, guardrail: 200 });
 const proposalKeys = Object.freeze([...Object.keys(PROPOSAL_LIMITS), 'effort']);
 
+// One to three: when little fits the page, fewer ideas are better than padding.
 export function validateProposals(raw) {
   const code = 'INVALID_PROPOSAL';
-  const clean = strictTriple(raw, code).map(item => {
+  const clean = strictList(raw, 1, 3, code).map(item => {
     const p = strictRecord(item, proposalKeys, code);
     if (!['low', 'medium', 'high'].includes(p.effort)) throw Error(code);
     for (const [key, max] of Object.entries(PROPOSAL_LIMITS)) if (textProblems(p[key], max).length) throw Error(code);
     if (!/\b(?:may|might|could)\b/.test(p.rationale) || /\d/.test(p.rationale)) throw Error(code);
     return Object.fromEntries(proposalKeys.map(k => [k, p[k]]));
   });
-  for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+  for (const [a, b] of [[0, 1], [0, 2], [1, 2]].filter(pair => pair[1] < clean.length)) {
     for (const key of ['title', 'variant']) if (nearDuplicate(clean[a][key], clean[b][key])) throw Error(code);
   }
   return clean;
@@ -114,7 +120,7 @@ function assemble(brief, items, authoredBy) {
   return items
     .map((item, index) => ({ ...item, index }))
     .sort((a, b) => effortRank(a.proposal.effort) - effortRank(b.proposal.effort) || a.index - b.index)
-    .map(({ proposal: p, templateId }, i) => ({
+    .map(({ proposal: p, templateId, needs }, i) => ({
       id: i + 1,
       title: p.title,
       hypothesis: 'If we ' + lowerFirst(trimStop(p.variant)) + ' on the ' + pageLabels[brief.context] + ', then ' + primaryMetric.toLowerCase() + ' may improve because ' + lowerFirst(trimStop(p.rationale)) + '.',
@@ -133,6 +139,7 @@ function assemble(brief, items, authoredBy) {
         templateId,
         friction: { value: brief.friction, source: 'selected-in-brief' },
         evidence: { level: brief.evidence, source: 'self-reported', inspected: false },
+        elements: needs && needs.map(k => ({ name: ELEMENTS[k], status: brief.elements[k] === 'present' ? 'stated-by-author' : 'unknown', inspected: false })),
         rationale: 'assumption',
         notObserved: ['page element', 'participant behavior', 'baseline rate']
       },
@@ -153,19 +160,21 @@ function assemble(brief, items, authoredBy) {
 // text from outside this file can never be labeled as template-authored.
 export function assembleProposals(raw, brief) {
   const b = validateBrief(brief);
-  const ideas = assemble(b, validateProposals(raw).map(proposal => ({ proposal, templateId: null })), 'external-proposal');
+  const ideas = assemble(b, validateProposals(raw).map(proposal => ({ proposal, templateId: null, needs: null })), 'external-proposal');
   if (new TextEncoder().encode(JSON.stringify(ideas)).byteLength > MAX_RESPONSE_BYTES) throw Error('INVALID_PROPOSAL');
   return ideas;
 }
 
 export function templateProposals(value) {
-  return selectTemplates(validateBrief(value)).map(x => Object.fromEntries(proposalKeys.map(k => [k, x[k]])));
+  const templates = selectTemplates(validateBrief(value));
+  if (templates.length === 0) throw Error('NO_APPLICABLE_TEMPLATE');
+  return templates.map(x => Object.fromEntries(proposalKeys.map(k => [k, x[k]])));
 }
 
 export function generateIdeas(value) {
   const brief = validateBrief(value), templates = selectTemplates(brief);
   const proposals = validateProposals(templateProposals(brief));
-  return assemble(brief, proposals.map((proposal, i) => ({ proposal, templateId: templates[i].id })), 'template');
+  return assemble(brief, proposals.map((proposal, i) => ({ proposal, templateId: templates[i].id, needs: templates[i].needs })), 'template');
 }
 
 // Proposed measurement contract, never a claim of verified event coverage.
@@ -234,3 +243,6 @@ export function validateLocalDraft(value) {
 
 export const describeEvidence = level => evidenceLevels[level].label;
 export const describeFriction = friction => frictionLabels[friction];
+export const describeElement = key => ELEMENTS[key];
+export const elementsFor = value => relevantElements(validateBrief(value));
+export const countRuledOut = value => ruledOut(validateBrief(value));

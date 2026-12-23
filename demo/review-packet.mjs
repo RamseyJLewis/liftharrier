@@ -1,5 +1,5 @@
 // A local human-review artifact, not an automated evidence/quality score.
-import {validateLocalDraft,describeEvidence,describeFriction} from './core.mjs';
+import {validateLocalDraft,describeEvidence,describeFriction,describeElement} from './core.mjs';
 import {RUBRIC,RUBRIC_VERSION} from './rubric.mjs';
 export {RUBRIC,RUBRIC_VERSION};
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
@@ -16,6 +16,7 @@ export function reviewPacket(draft){
  '- Goal: '+md(brief.goal),
  '- Suspected friction: '+md(describeFriction(brief.friction)),
  '- Evidence held by the author (self-reported, not inspected): '+md(describeEvidence(brief.evidence)),
+ ...Object.entries(brief.elements).map(([k,v])=>'- '+md(describeElement(k))+': '+{unknown:'not confirmed',present:'stated as present, not inspected',absent:'stated as missing'}[v]),
  '',
  '## Proposed measurement contract (unverified)',
  '- Primary metric: '+md(measurement.primaryMetric),
@@ -49,6 +50,7 @@ export function reviewPacket(draft){
   '**Source:** template '+md(idea.attribution.templateId)+'; friction selected in the brief',
   '**Not observed:** '+md(idea.attribution.notObserved.join(', ')),
   '**Confirm first:** '+md(idea.experiment.prerequisite),
+  ...(idea.attribution.elements.length?['**Page elements:** '+md(idea.attribution.elements.map(e=>e.name+' ('+(e.status==='stated-by-author'?'stated by the author':'not confirmed')+')').join(', '))]:[]),
   '**Guardrail for this change:** '+md(idea.experiment.guardrail),
   '**Suggested next step:** '+md(idea.experiment.nextStep),
   '**If not supported:** '+md(idea.experiment.ifNotSupported),

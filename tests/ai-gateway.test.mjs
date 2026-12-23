@@ -28,7 +28,7 @@ test('mock provider passes the full path for all 27 briefs and is charged actual
   const s = setup();
   assert.deepEqual(await s.run(), templateProposals(brief));
   assert.equal(s.ledger.totals(at).day, ACTUAL);
-  assert.deepEqual(s.events, [{ provider: 'mock-template', promptVersion: 'harrier-lift-proposal-prompt/1', outcome: 'OK', reservedMicros: s.events[0].reservedMicros, chargedMicros: ACTUAL }]);
+  assert.deepEqual(s.events, [{ provider: 'mock-template', promptVersion: 'harrier-lift-proposal-prompt/2', outcome: 'OK', reservedMicros: s.events[0].reservedMicros, chargedMicros: ACTUAL }]);
   assert.ok(s.events[0].reservedMicros > ACTUAL);
   const gateway = createGateway({ provider: createMockProvider(), ledger: createMemoryLedger(limits), isEnabled: () => true, now: () => at });
   for (const context of CONTEXTS) for (const goal of GOALS) for (const friction of FRICTIONS) {

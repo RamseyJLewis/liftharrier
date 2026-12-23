@@ -13,7 +13,8 @@ for (const context of CONTEXTS) for (const goal of GOALS) for (const friction of
 }
 
 export const templateAnswer = (request: ModelRequest): string => {
-  const answer = answers.get(request.user);
+  // The first three lines name the brief. This mock ignores the page elements that may follow.
+  const answer = answers.get(request.user.split('\n').slice(0, 3).join('\n'));
   if (answer === undefined) throw Error('UNKNOWN_MOCK_REQUEST');
   return answer;
 };

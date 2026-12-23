@@ -71,3 +71,8 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 ## Sprint 12: offline review page
 - [x] One HTML file for scoring ideas, with score definitions beside each choice, progress files and the same CSV output. Browser and accessibility checks in CI.
 - [ ] Two practitioners complete the core set.
+
+## Sprint 13: page elements
+- [x] The author says which relevant elements exist. Ideas that need a missing element are left out, confirmed elements favor ideas, and fewer than three ideas can be returned. Brief schema v3 and draft schema v5.
+- [x] With nothing stated, the ideas and the evaluation worksheet are the same as before.
+- [ ] Any page capture still needs its own privacy and security review.

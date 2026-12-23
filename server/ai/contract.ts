@@ -1,5 +1,5 @@
 // Provider-neutral contract. No vendor SDK, endpoint, model name or credential belongs in this file.
-export type Brief = { context: string; goal: string; friction: string; evidence: string };
+export type Brief = { context: string; goal: string; friction: string; evidence: string; elements?: Record<string, string> };
 
 export type ModelRequest = Readonly<{
   promptVersion: string;

@@ -93,7 +93,9 @@ test('proposal bounds, modal rationale, duplicates and accessors fail closed', (
   const p = templateProposals(brief);
   assert.throws(() => validateProposals(changed({ title: p[1].title.toUpperCase() + '.' })));
   assert.throws(() => validateProposals(changed({ variant: p[1].variant + '!' })));
-  assert.throws(() => validateProposals(p.slice(0, 2)));
+  assert.equal(validateProposals(p.slice(0, 1)).length, 1);
+  assert.throws(() => validateProposals([]));
+  assert.throws(() => validateProposals([...p, { ...p[0], title: 'A fourth idea', variant: 'Something else entirely here' }]));
   assert.throws(() => validateProposals({ 0: p[0], 1: p[1], 2: p[2], length: 3 }));
   let read = false;
   const trap = templateProposals(brief);

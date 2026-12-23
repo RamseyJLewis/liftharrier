@@ -47,3 +47,10 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Build a single Agent Skills folder for every agent and copy the checker rules from the app at build time. Keep agent-specific settings out until a test shows they are needed. Publish nothing before the MVP.
 
 **Consequence.** The skill and app apply the same rules. See [agent skill](AGENT-SKILL.md).
+
+## LH-010: Ask what is on the page instead of reading the page
+**Context.** Ideas need elements such as a form or reviews. Reading a live page needs a separate privacy and security review.
+
+**Decision.** Ask the author about a short, fixed list of elements, limited to those that affect the current brief. Anything not stated is unknown. Missing elements remove ideas, and confirmed ones favor ideas. No free text, address or page content is accepted.
+
+**Consequence.** Ideas fit better without any capture. The answers are the author's word, so every output says that nothing was inspected. A brief can return fewer than three ideas.

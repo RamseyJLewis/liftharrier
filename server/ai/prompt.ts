@@ -1,9 +1,9 @@
 // Builds the only text that a provider would ever receive. It comes from fixed strings chosen by
 // the validated brief, so no page content, customer data or free text can enter the prompt.
-import { PROPOSAL_LIMITS, validateBrief } from '../../demo/core.mjs';
+import { PROPOSAL_LIMITS, describeElement, validateBrief } from '../../demo/core.mjs';
 import type { Brief, ModelRequest } from './contract.ts';
 
-export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/1';
+export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/2';
 
 const pages: Record<string, string> = { ecommerce: 'an e-commerce product page', saas: 'a SaaS landing page', content: 'a content page' };
 const goals: Record<string, string> = { conversion: 'participant conversion rate', engagement: 'participant engagement rate', lead: 'participant lead completion rate' };
@@ -41,5 +41,9 @@ export function buildRequest(input: Brief, maxOutputTokens: number): ModelReques
   const brief = validateBrief(input);
   // The evidence level is left out: it is self-reported and could invite invented support.
   const user = 'Page: ' + pages[brief.context] + '.\nPrimary metric: ' + goals[brief.goal] + '.\nSuspected friction: ' + frictions[brief.friction] + '.';
-  return Object.freeze({ promptVersion: PROMPT_VERSION, system, user, outputSchema, maxOutputTokens });
+  const elements: Record<string, string> = brief.elements;
+  const named = (state: string) => Object.keys(elements).filter(k => elements[k] === state).map(k => describeElement(k)).join('; ');
+  const present = named('present'), absent = named('absent');
+  const page = (present && '\nThe author says these exist: ' + present + '.') + (absent && '\nThe author says these are missing, so do not propose changes to them: ' + absent + '.');
+  return Object.freeze({ promptVersion: PROMPT_VERSION, system, user: user + page, outputSchema, maxOutputTokens });
 }
