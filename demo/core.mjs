@@ -217,7 +217,7 @@ export function measurementContract(value) {
       content: 'Verify the content-page action and that the qualifying event represents meaningful behavior rather than an automatic page load.'
     }[context],
     decision: 'Pre-specify baseline, minimum detectable effect, alpha, power, allocation and fixed horizon; do not stop early because an interim result looks favorable.',
-    reasonCheck: 'Each sign to check a reason is a proposal: the event or survey it needs is unverified and may not exist. Define it before launch, the same way in both arms, and count every assigned participant. Ask a survey at the same moment in both arms, and report how many did not answer. A move in the expected direction fits the reason but does not prove it. Without that move, the reason is not supported, even if the primary metric improves.',
+    reasonCheck: 'Each sign to check a reason is a proposal: the event or survey it needs is unverified and may not exist. Before launch, define it the same way in both arms, with a fixed window and the same chance to be measured. Report by arm how many assigned participants had that chance and how many answered. Someone who had no chance or did not answer is missing, not a no. A sign can also move for another reason, such as fewer page interactions. A move in the expected direction fits the reason but does not prove it. No clear move leaves the reason unconfirmed, not disproved: check precision, power and missing answers first.',
     multiplicity: 'Test one hypothesis at a time, or plan a multiple-comparison correction before running several against the same metric.'
   };
 }

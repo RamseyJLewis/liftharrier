@@ -88,7 +88,7 @@ test('every idea names a sign that could count against its reason', () => {
   for (const t of all) {
     assert.ok(['rise', 'fall'].includes(t.reasonDirection), t.id);
     // Counting only people who submit, or only sessions, would compare different groups in each arm.
-    assert.match(t.reasonSignal, /^Participants (?:who|with) |counted for everyone who does not submit$/, t.id);
+    assert.match(t.reasonSignal, /^Participants (?:who|whose) |counted for everyone who does not submit$/, t.id);
     for (const other of [t.guardrail, t.requires, ...metrics]) assert.ok(!nearDuplicate(t.reasonSignal, other), t.id);
   }
   for (const b of briefs) for (const { attribution, experiment: { reasonCheck } } of generateIdeas(b)) {
@@ -97,7 +97,7 @@ test('every idea names a sign that could count against its reason', () => {
     assert.equal(reasonCheck.status, 'proposed-unverified');
   }
   const { reasonCheck } = measurementContract(brief);
-  for (const text of [/unverified and may not exist/, /same way in both arms/, /every assigned participant/, /did not answer/, /does not prove it/, /not supported, even if the primary metric improves/]) assert.match(reasonCheck, text);
+  for (const text of [/unverified and may not exist/, /same way in both arms/, /fixed window/, /same chance to be measured/, /missing, not a no/, /does not prove it/, /unconfirmed, not disproved: check precision, power/]) assert.match(reasonCheck, text);
   const { guardrail } = changed({})[0];
   for (const change of [{ reasonSignal: guardrail + '.' }, { reasonSignal: 'Engagement rate' }, { reasonSignal: 'the PRIMARY CTA click rate' }, { reasonDirection: 'up' }, { reasonDirection: undefined }, { reasonSignal: 'Participants who will always convert' }]) {
     assert.throws(() => validateProposals(changed(change)), /INVALID_PROPOSAL/, JSON.stringify(change));

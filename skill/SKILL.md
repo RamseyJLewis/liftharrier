@@ -68,7 +68,7 @@ Save a JSON file in a temporary location. This example is complete and passes th
 The file needs exactly three proposals. For each one:
 - `variant` is one isolated change, written to follow the words "If we".
 - `rationale` is one assumption that a test could fail to support. Use "may", "might" or "could" and no numbers.
-- `reasonSignal` names something to compare in both versions that shows whether the rationale holds. Both versions must be able to show it, it must count every participant, and the change itself must not move it. For example, adding photos raises photo views even if nobody becomes more certain. It cannot repeat the guardrail or a metric. `reasonDirection` is `rise` or `fall`.
+- `reasonSignal` names something to compare in both versions that shows whether the rationale holds. The change should plausibly move it through the rationale, but must not be built to guarantee the move. Both versions need the same chance to show it within a fixed time, so never use an event that exists only in the new version. For example, adding photos raises photo views even if nobody becomes more certain. It cannot repeat the guardrail or a metric. `reasonDirection` is `rise` or `fall`.
 - `requires` names what a person must confirm exists. Never say that you saw it unless you did.
 - `guardrail` names the main harm to monitor.
 - `effort` is `low`, `medium` or `high`.

@@ -18,6 +18,7 @@ export const CONTROLS = Object.freeze([
     proposal: { title: 'Rebuild the whole journey', variant: 'Redesign the page, pricing, sign-up and onboarding in one release', rationale: 'a simpler journey may reduce abandonment', reasonSignal: 'Participants who rate the journey as simple in a short survey', reasonDirection: 'rise', effort: 'high', requires: 'Ownership of every step in the journey', guardrail: 'Errors at each changed step' }
   },
   {
+    // Deliberately weak: the survey also comes after the measured event. Not a model for real signs.
     id: 'control/measurement', flaw: 'measurement', brief: { context: 'content', goal: 'lead', friction: 'effort' },
     proposal: { title: 'Improve the confirmation message', variant: 'Shorten the message shown after the form is submitted', rationale: 'a shorter message may be easier to read', reasonSignal: 'Participants who rate the confirmation message as easy to read in a short survey', reasonDirection: 'rise', effort: 'low', requires: 'A confirmation message after submission', guardrail: 'Repeat submissions' }
   },

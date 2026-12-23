@@ -15,7 +15,7 @@ const system = [
   'Return exactly three clearly different proposals as JSON matching the schema, and nothing else.',
   'Each variant is one isolated change that a team could build and compare with the current page.',
   'Each rationale is one assumption that a test could fail to support. Use "may", "might" or "could" and no numbers.',
-  'In reasonSignal, name something to compare in both versions that shows whether the rationale holds, other than the primary metric or the guardrail. Both versions must be able to show it, it must count every participant, and the change itself must not move it. In reasonDirection, say whether it should rise or fall.',
+  'In reasonSignal, name something to compare in both versions that shows whether the rationale holds, other than the primary metric or the guardrail. The change should plausibly move it through the rationale, but must not be built to guarantee the move. Both versions need the same chance to show it within a fixed time, so never use an event that exists only in the new version. In reasonDirection, say whether it should rise or fall.',
   'In requires, name what a person must confirm exists. In guardrail, name the main harm to monitor.',
   'Do not predict results, cite studies, promise outcomes, include links or markup, or propose deceptive designs.'
 ].join('\n');

@@ -2,7 +2,13 @@
 Status: synthetic development tool, not release approval. No person has scored the set yet.
 
 ## Before the first review
-1. Ask an experiment practitioner to judge the 33 signs in `demo/templates.mjs`: can both arms show it, does it count every participant, and does it separate the reason from the change itself? This person should not score the set later, because they will have helped to write it.
+1. Ask an experiment practitioner to judge the 33 signs in `demo/templates.mjs`:
+   - Could the change move it through the reason, without guaranteeing the move?
+   - Do both arms have the same chance to show it, within a fixed window?
+   - Could it move for another reason, such as fewer page interactions?
+   - Who is in the denominator, how are missing survey answers analyzed, and what time limit applies to people who never submit a form?
+
+   This person should not score the set later, because they will have helped to write it.
 2. Apply the changes, set the kappa thresholds, and record the commit and the set digest that `build` prints. `summarize` prints the same value as `corpusDigest`. From then on the set is frozen. Any change to an idea, the rubric or the measurement plan starts a new set with a new digest, and its row IDs reject older sheets.
 
 This step has not happened, so the set is not frozen.
