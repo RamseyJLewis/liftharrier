@@ -1,4 +1,4 @@
-# IdeateHarrier — build roadmap
+# LiftHarrier — build roadmap
 
 ## Current state
 Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browser OpenAI requester. Preserve it for history, but do not use it with client/real pages or keys. The new `demo/` is an offline, deterministic prototype using synthetic/predefined selections and local JSON export. It is not AI-generated output or a secure webpage scanner.

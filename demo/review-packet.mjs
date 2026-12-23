@@ -13,7 +13,7 @@ const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
 export function reviewPacket(draft){
  const {brief,ideas,measurement}=validateLocalDraft(draft);
  return [
- '# IdeateHarrier — Experiment review packet',
+ '# LiftHarrier — Experiment review packet',
  '',
  'Status: UNREVIEWED — synthetic template hypotheses, not AI-generated or measured results.',
  'Rubric: '+RUBRIC_VERSION,

@@ -1,4 +1,6 @@
-# IdeateHarrier
+# LiftHarrier
+
+![Product mark](demo/product-mark.png)
 
 Part of **Harrier CX Systems** (working brand), formerly LiftLab.Ideate. Experimentation hypothesis drafting and review.
 
