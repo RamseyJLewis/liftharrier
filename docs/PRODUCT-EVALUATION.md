@@ -16,6 +16,15 @@ The build is deterministic. A sheet made from older templates or with edited ide
 - **Fixed decisions.** Any 0 rejects. Scores two points apart must be discussed. Any 1 needs revision. All 2s accept.
 - **No overall score.** The summary never says that an idea will work or that a release is approved.
 
+## Release criterion
+Results count toward a release only when all of these hold:
+- At least two independent reviewers completed the same set. One reviewer gives no agreement evidence.
+- Each reviewer passed the control check. Anyone marked `recalibrate` reviews the guide and scores again.
+- Every `discuss` result was resolved and the reason was recorded.
+- Reserve results were not used to tune wording. If they were, new reserve ideas were scored.
+
+Meeting this shows that people reviewed these ideas. It does not show uplift or model quality.
+
 ## Limits
 - Templates are divided into `calibration` and `reserve` before scoring. Tune wording only with calibration results. Once reserve results influence wording, new reserve ideas are needed.
 - The templates are public in this repository, so the reserve set is not secret. It cannot measure a model that may have seen it.
