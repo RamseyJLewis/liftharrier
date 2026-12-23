@@ -1,5 +1,6 @@
 // Checks one proposal file and prints a Markdown draft. Reads only that file. No network or writes.
-import { readFile, stat } from 'node:fs/promises';
+import { constants } from 'node:fs';
+import { lstat, open } from 'node:fs/promises';
 import { PROPOSAL_LIMITS, assembleProposals, describeEvidence, describeFriction, measurementContract, validateBrief } from './lib/core.mjs';
 import { nearDuplicate, textProblems } from './lib/text-policy.mjs';
 
@@ -7,6 +8,27 @@ const MAX_FILE_BYTES = 32_768;
 const fail = lines => { console.error(['Not accepted:', ...lines.map(l => '- ' + l)].join('\n')); process.exitCode = 1; };
 const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const sameKeys = (value, keys) => Object.keys(value).sort().join() === [...keys].sort().join();
+
+// Checks and reads through one opened handle, so the file cannot be swapped or grow past the limit
+// between the check and the read. Returns null for anything except a regular file.
+async function readBounded(path) {
+  const before = await lstat(path);
+  if (!before.isFile()) return null;
+  // Non-blocking, so a pipe swapped in after the first check cannot hang the open.
+  const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = await handle.stat();
+    if (!opened.isFile() || opened.dev !== before.dev || opened.ino !== before.ino) return null;
+    const bytes = Buffer.alloc(MAX_FILE_BYTES + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const { bytesRead } = await handle.read(bytes, used, bytes.length - used, null);
+      if (bytesRead === 0) break;
+      used += bytesRead;
+    }
+    return bytes.subarray(0, used);
+  } finally { await handle.close(); }
+}
 
 function explain(proposals) {
   const keys = [...Object.keys(PROPOSAL_LIMITS), 'effort'], problems = [];
@@ -46,19 +68,19 @@ function render(brief, ideas) {
   ].join('\n');
 }
 
-try {
+async function main() {
   const [file, ...extra] = process.argv.slice(2);
-  if (!file || extra.length) fail(['usage: node scripts/check.mjs <file>']);
-  else if ((await stat(file)).size > MAX_FILE_BYTES) fail(['the file is larger than ' + MAX_FILE_BYTES + ' bytes']);
-  else {
-    let input, brief;
-    try { input = JSON.parse(await readFile(file, 'utf8')); } catch { /* reported below */ }
-    if (!isRecord(input) || !sameKeys(input, ['brief', 'proposals'])) fail(['the file must be JSON with only brief and proposals']);
-    else {
-      try { brief = validateBrief(input.brief); } catch { /* reported below */ }
-      const problems = [...(brief ? [] : ['brief must use only the fields and values listed in SKILL.md']), ...explain(input.proposals)];
-      if (problems.length) fail(problems);
-      else console.log(render(brief, assembleProposals(input.proposals, brief)));
-    }
-  }
-} catch { fail(['the file could not be read or checked']); }
+  if (!file || extra.length) return fail(['usage: node scripts/check.mjs <file>']);
+  const bytes = await readBounded(file);
+  if (bytes === null) return fail(['the path must be a regular file, not a link, folder or device']);
+  if (bytes.length > MAX_FILE_BYTES) return fail(['the file is larger than ' + MAX_FILE_BYTES + ' bytes']);
+  let input, brief;
+  try { input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)); } catch { /* reported below */ }
+  if (!isRecord(input) || !sameKeys(input, ['brief', 'proposals'])) return fail(['the file must be JSON with only brief and proposals']);
+  try { brief = validateBrief(input.brief); } catch { /* reported below */ }
+  const problems = [...(brief ? [] : ['brief must use only the fields and values listed in SKILL.md']), ...explain(input.proposals)];
+  if (problems.length) return fail(problems);
+  console.log(render(brief, assembleProposals(input.proposals, brief)));
+}
+
+try { await main(); } catch { fail(['the file could not be read or checked']); }

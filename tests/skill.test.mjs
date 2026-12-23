@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { CONTEXTS, EVIDENCE_LEVELS, FRICTIONS, GOALS, PROPOSAL_LIMITS, templateProposals } from '../demo/core.mjs';
@@ -45,7 +45,6 @@ test('instructions list the real values, fields and rubric', async () => {
   const rubric = await readFile(join(folder, 'references/rubric.md'), 'utf8');
   for (const r of RUBRIC) for (const a of r.anchors) assert.ok(rubric.includes(a));
   const example = JSON.parse(/```json\n([\s\S]+?)```/.exec(skill)[1]);
-  example.proposals.push(...templateProposals(brief).filter(p => p.title !== example.proposals[0].title).slice(0, 2));
   assert.equal((await check(example)).status, 0);
 });
 
@@ -83,4 +82,25 @@ test('problems name the field and rule, and never repeat the rejected text', asy
     assert.equal(r.out, '');
     assert.ok(!r.err.includes('SECRETWORD'));
   }
+});
+
+test('checker reads only a regular file within the size limit', async () => {
+  const run = path => spawnSync(process.execPath, [join(folder, 'scripts/check.mjs'), path], { encoding: 'utf8', cwd: temp, timeout: 10_000 });
+  const target = join(temp, 'target.json'), link = join(temp, 'link.json'), pipe = join(temp, 'pipe.json');
+  await writeFile(target, JSON.stringify(changed({})));
+  assert.equal(run(target).status, 0);
+  await symlink(target, link);
+  assert.equal(spawnSync('mkfifo', [pipe]).status, 0);
+  for (const path of [link, pipe, temp, '/dev/zero']) {
+    const r = run(path);
+    assert.equal(r.status, 1, path);
+    assert.match(r.stderr, /must be a regular file/);
+  }
+  assert.equal(run(join(temp, 'missing.json')).status, 1);
+  // Exactly at the limit is read; one byte more is refused.
+  const json = JSON.stringify(changed({}));
+  await writeFile(target, json + ' '.repeat(32_768 - json.length));
+  assert.equal(run(target).status, 0);
+  await writeFile(target, json + ' '.repeat(32_769 - json.length));
+  assert.match(run(target).stderr, /larger than/);
 });

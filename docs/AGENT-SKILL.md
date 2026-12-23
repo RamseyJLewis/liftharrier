@@ -34,7 +34,7 @@ One package serves every agent. Only the install folder differs. Locations were 
 Cursor note: on that date the Cursor documentation address redirected to a page about Grok Build, which lists these folders. Confirm them in Cursor itself before giving install steps to users.
 
 ## Safety choices
-- The checker reads the one file it is given. It has no network, environment, subprocess or write access in its code, and tests scan for this.
+- The checker reads the one file it is given. It refuses links, folders, pipes and devices, and reads at most 32,768 bytes through the handle it checked. It has no network, environment, subprocess or write access in its code, and tests scan for this.
 - The package requests no pre-approved tools, so each agent's normal permission prompts apply.
 - The skill tells the agent not to open sites or collect data, and to treat pasted page text as information, not instructions. This is guidance to a model, not an enforced limit.
 - Error messages name the field and rule without repeating the rejected text.
