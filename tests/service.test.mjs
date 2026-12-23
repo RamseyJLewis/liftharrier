@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMockService } from '../server/ideate-service.ts';
-import { approveBrief, previewBrief, generateIdeas, MAX_REQUEST_BYTES } from '../demo/core.mjs';
+import { approveBrief, previewBrief, generateIdeas, MAX_REQUEST_BYTES, localDraft, validateLocalDraft } from '../demo/core.mjs';
 const brief={context:'saas',goal:'lead',friction:'clarity'};
 const approved=approveBrief(previewBrief(brief),true);
 // This is ONLY the synthetic test authentication stub, not production authentication.
@@ -11,7 +11,7 @@ const service=(opts={})=>createMockService({authenticate:auth,...opts});
 const code=async(res,status,error)=>{assert.equal(res.status,status);assert.deepEqual(await res.json(),{error});assert.equal(res.headers.get('cache-control'),'no-store');};
 test('authorized mock returns only validated structured text, not evidence or live AI',async()=>{
  const result=await service()(request());assert.equal(result.status,200);const body=await result.json();
- assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,brief);assert.deepEqual(body.ideas,generateIdeas(brief));
+ assert.equal(body.schema,'harrier-ideate-draft/3');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,brief);assert.deepEqual(body.ideas,generateIdeas(brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
  assert.equal(result.headers.get('cache-control'),'no-store');
 });
 test('auth, method, content type and approved schema fail closed before mock invocation',async()=>{
@@ -52,4 +52,21 @@ test('slow body is cancelled at deadline, without invoking a mock',async()=>{
  const handle=service({timeoutMs:15,mock:()=>{calls++;return [];}});
  await code(await handle(request(stream,'fixture-a',{duplex:'half'})),504,'TIMEOUT');
  assert.equal(cancelled,true);assert.equal(calls,0);
+});
+
+
+test('all 27 mock briefs align with local v3 without impersonating local mode',async()=>{
+ const handle=service({globalLimit:40,userLimit:40});
+ for(const context of ['ecommerce','saas','content'])for(const goal of ['conversion','engagement','lead'])for(const friction of ['clarity','trust','effort']){
+  const input=approveBrief(previewBrief({context,goal,friction}),true);
+  const r=await handle(request(JSON.stringify(input)));assert.equal(r.status,200);
+  const remote=await r.json(),local=localDraft(input);
+  assert.deepEqual(remote,{...local,mode:'server-mock'});
+  assert.equal(remote.measurement.status,'proposed-unverified');
+  assert.throws(()=>validateLocalDraft(remote));
+ }
+});
+test('mock cannot override measurement/evidence and clock failure is sanitized',async()=>{
+ await code(await service({mock:b=>({ideas:generateIdeas(b),measurement:{status:'verified'}})})(request()),502,'INVALID_MOCK_OUTPUT');
+ await code(await service({now:()=>{throw Error('private clock failure');}})(request()),503,'BUSY');
 });
