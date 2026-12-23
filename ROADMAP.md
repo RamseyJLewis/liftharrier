@@ -49,3 +49,7 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] An `offline-template` draft must match the template text exactly, so text written elsewhere cannot be exported as template text.
 - [ ] Independent review, practitioner scoring, assistive-technology testing. No provider, capture, deployment or cost in this sprint.
 
+## Sprint 8: scorable evaluation
+- [x] One rubric with 0, 1 and 2 anchors for the packet and the worksheet.
+- [x] CSV worksheets for spreadsheets, hidden flawed controls, template-level split and counts, sheet validation, agreement and fixed decision rules. No overall score.
+- [ ] Two practitioners score the core set. Set kappa thresholds before that review starts.

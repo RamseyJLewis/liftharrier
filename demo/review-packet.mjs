@@ -1,14 +1,7 @@
 // A local human-review artifact, not an automated evidence/quality score.
 import {validateLocalDraft,describeEvidence,describeFriction} from './core.mjs';
-export const RUBRIC_VERSION='harrier-ideate-review/2';
-export const CRITERIA=Object.freeze([
- 'Confirm the selected friction is supported by authorized observations.',
- 'Confirm the existing control and proposed variant are distinct and feasible.',
- 'Confirm the primary metric matches the goal, with eligibility and denominator defined.',
- 'Pre-specify allocation, sample size, decision rule and guardrails.',
- 'Review accessibility, privacy, consent and unintended effects.',
- 'Check that the hypothesis is not presented as measured lift or a guaranteed winner.'
-]);
+import {RUBRIC,RUBRIC_VERSION} from './rubric.mjs';
+export {RUBRIC,RUBRIC_VERSION};
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
 export function reviewPacket(draft){
  const {brief,ideas,measurement}=validateLocalDraft(draft);
@@ -40,6 +33,10 @@ export function reviewPacket(draft){
  '- Decision plan: '+md(measurement.decision),
  '- Multiple hypotheses: '+md(measurement.multiplicity),
  '',
+ '## How to review',
+ 'Tick a question only when the idea fully meets it:',
+ ...RUBRIC.map(x=>'- '+md(x.question)+' '+md(x.anchors[2])),
+ '',
  ...ideas.flatMap(idea=>[
   '## '+md(idea.title),'',
   '**Hypothesis:** '+md(idea.hypothesis),
@@ -58,7 +55,7 @@ export function reviewPacket(draft){
   '**Order:** '+idea.priority.order+'. '+md(idea.priority.basis),
   '**Evidence / limits:** '+md(idea.evidence)+' '+md(idea.limitations),'',
   '### Practitioner review',
-  ...CRITERIA.map(x=>'- [ ] '+x),
+  ...RUBRIC.map(x=>'- [ ] '+md(x.question)),
   '',
   'Decision: pending (accept / revise / reject)',''
  ]),

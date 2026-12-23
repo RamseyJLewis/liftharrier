@@ -22,3 +22,8 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Reject hidden Unicode, markup, links, contacts, numeric lift, certainty, unsupported authority, deceptive patterns and instruction text. Prefer rejecting harmless text over accepting a known bad pattern.
 
 **Limits.** English only. Paraphrases can pass, so output stays untrusted and is rendered as text.
+
+## LH-005: Count templates, not rows, in evaluation
+**Context.** 81 ideas share 33 templates. Treating rows as independent would overstate how much was reviewed.
+
+**Decision.** Split and count by template, use the worst row, and report agreement and controls without an overall score.
