@@ -35,7 +35,7 @@ const evidenceLevels = Object.freeze({
 });
 
 export const BRIEF_SCHEMA = 'harrier-ideate-brief/3';
-export const DRAFT_SCHEMA = 'harrier-ideate-draft/5';
+export const DRAFT_SCHEMA = 'harrier-ideate-draft/6';
 export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/2';
 export const CONTEXTS = Object.freeze(Object.keys(pageLabels));
 export const GOALS = Object.freeze(Object.keys(metricMap));
@@ -45,6 +45,7 @@ export const MAX_REQUEST_BYTES = 2048;
 export const MAX_RESPONSE_BYTES = 16_384;
 
 const evidenceStatement = 'Hypothesis only; validate with an authorized experiment.';
+const reasonCheckUse = 'Diagnostic only. Count it the same way for all assigned participants in both arms. If it does not move as expected, the reason is not supported, even if the primary metric improves.';
 const limitations = 'No page, customer or conversion data was observed. Confirm the element exists and pre-specify measurement, sample size and decision rule.';
 
 function strictRecord(value, keys, code = 'INVALID_SCHEMA') {
@@ -92,17 +93,21 @@ export function validateApprovedBrief(input) {
 
 // A proposal is the only part of a hypothesis that a template or a future model may author.
 // Metrics, evidence status, ordering and next steps are always added by trusted code below.
-export const PROPOSAL_LIMITS = Object.freeze({ title: 100, variant: 300, rationale: 300, requires: 200, guardrail: 200 });
-const proposalKeys = Object.freeze([...Object.keys(PROPOSAL_LIMITS), 'effort']);
+export const PROPOSAL_LIMITS = Object.freeze({ title: 100, variant: 300, rationale: 300, reasonSignal: 200, requires: 200, guardrail: 200 });
+const proposalKeys = Object.freeze([...Object.keys(PROPOSAL_LIMITS), 'reasonDirection', 'effort']);
+export const DIRECTIONS = Object.freeze(['rise', 'fall']);
+const metricNames = Object.values(metricMap).flat();
+// A sign that repeats the harm or the metric cannot show whether the reason holds.
+export const signalRepeats = p => nearDuplicate(p.reasonSignal, p.guardrail) || metricNames.some(m => nearDuplicate(p.reasonSignal, m));
 
 // One to three: when little fits the page, fewer ideas are better than padding.
 export function validateProposals(raw) {
   const code = 'INVALID_PROPOSAL';
   const clean = strictList(raw, 1, 3, code).map(item => {
     const p = strictRecord(item, proposalKeys, code);
-    if (!['low', 'medium', 'high'].includes(p.effort)) throw Error(code);
+    if (!['low', 'medium', 'high'].includes(p.effort) || !DIRECTIONS.includes(p.reasonDirection)) throw Error(code);
     for (const [key, max] of Object.entries(PROPOSAL_LIMITS)) if (textProblems(p[key], max).length) throw Error(code);
-    if (!/\b(?:may|might|could)\b/.test(p.rationale) || /\d/.test(p.rationale)) throw Error(code);
+    if (!/\b(?:may|might|could)\b/.test(p.rationale) || /\d/.test(p.rationale) || signalRepeats(p)) throw Error(code);
     return Object.fromEntries(proposalKeys.map(k => [k, p[k]]));
   });
   for (const [a, b] of [[0, 1], [0, 2], [1, 2]].filter(pair => pair[1] < clean.length)) {
@@ -147,6 +152,7 @@ function assemble(brief, items, authoredBy) {
         design: 'Two arms, one isolated change, participant-level randomization.',
         prerequisite: p.requires,
         guardrail: p.guardrail,
+        reasonCheck: { signal: p.reasonSignal, expected: p.reasonDirection, use: reasonCheckUse },
         action: evidence.action,
         nextStep: evidence.nextStep,
         ifNotSupported: 'Do not roll out on this result. Report an inconclusive result as inconclusive and record what was learned.'
@@ -243,6 +249,7 @@ export function validateLocalDraft(value) {
 
 export const describeEvidence = level => evidenceLevels[level].label;
 export const describeFriction = friction => frictionLabels[friction];
+export const describeReasonCheck = ({ signal, expected }) => signal.replace(/\.$/, '') + ' (expected to ' + expected + ')';
 export const describeElement = key => ELEMENTS[key];
 export const elementsFor = value => relevantElements(validateBrief(value));
 export const countRuledOut = value => ruledOut(validateBrief(value));

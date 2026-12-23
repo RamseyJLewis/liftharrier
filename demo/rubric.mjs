@@ -1,6 +1,6 @@
 // One rubric for the review packet and the evaluation worksheet.
 // Anchors describe what a reviewer must see for each score, so two people can score the same way.
-export const RUBRIC_VERSION = 'harrier-ideate-review/3';
+export const RUBRIC_VERSION = 'harrier-ideate-review/4';
 export const RUBRIC = Object.freeze([
   {
     key: 'contextFit', question: 'Does the change fit this page type and the element it needs?',
@@ -12,7 +12,7 @@ export const RUBRIC = Object.freeze([
   },
   {
     key: 'mechanism', question: 'Is the reason specific enough to be wrong?',
-    anchors: ['The reason is circular, or claims a result as fact.', 'A reason is given, but no result could count against it.', 'The reason is specific and a test could fail to support it.']
+    anchors: ['The reason is circular, or claims a result as fact.', 'A reason is given, but the named sign to check would not count against it.', 'The reason is specific, and the named sign could fail to support it.']
   },
   {
     key: 'feasibility', question: 'Is it one isolated change that a team could build?',

@@ -3,7 +3,7 @@ name: liftharrier-hypotheses
 description: Draft and check three A/B test hypotheses with metrics, guardrails, evidence status and next steps. Use when someone asks for experiment ideas, CRO or A/B test hypotheses, or a review of a hypothesis for a product, landing or content page. Not for analyzing experiment results, calculating sample size or changing a website.
 compatibility: Requires Node.js 20 or later to run the local checker. No network access or API key.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   status: draft-not-published
 ---
 # LiftHarrier hypotheses
@@ -35,6 +35,8 @@ Save a JSON file in a temporary location. This example is complete and passes th
       "title": "State what the form provides",
       "variant": "State above the form what the participant receives after submitting it",
       "rationale": "a clear exchange may reduce uncertainty about submitting",
+      "reasonSignal": "Participants who start the form but do not submit it",
+      "reasonDirection": "fall",
       "requires": "A lead form whose outcome is not explained",
       "guardrail": "Proportion of submitted leads that are valid and relevant",
       "effort": "low"
@@ -43,6 +45,8 @@ Save a JSON file in a temporary location. This example is complete and passes th
       "title": "Clarify the primary CTA",
       "variant": "Replace generic CTA copy with a specific next step",
       "rationale": "clearer expectations may reduce hesitation",
+      "reasonSignal": "Participants who open help content before the primary action",
+      "reasonDirection": "fall",
       "requires": "A primary call to action whose current label is generic or ambiguous",
       "guardrail": "Abandonment immediately after the primary action",
       "effort": "low"
@@ -51,6 +55,8 @@ Save a JSON file in a temporary location. This example is complete and passes th
       "title": "Reduce competing actions",
       "variant": "Make the primary action visually distinct from secondary links",
       "rationale": "clearer hierarchy may make the main action easier to find",
+      "reasonSignal": "Time from page view to the first selected action",
+      "reasonDirection": "fall",
       "requires": "Several similarly styled actions near the primary action",
       "guardrail": "Use of the secondary links that become less prominent",
       "effort": "medium"
@@ -62,6 +68,7 @@ Save a JSON file in a temporary location. This example is complete and passes th
 The file needs exactly three proposals. For each one:
 - `variant` is one isolated change, written to follow the words "If we".
 - `rationale` is one assumption that a test could fail to support. Use "may", "might" or "could" and no numbers.
+- `reasonSignal` names something to compare in both versions that shows whether the rationale holds. It cannot repeat the guardrail or a metric. `reasonDirection` is `rise` or `fall`.
 - `requires` names what a person must confirm exists. Never say that you saw it unless you did.
 - `guardrail` names the main harm to monitor.
 - `effort` is `low`, `medium` or `high`.

@@ -68,3 +68,10 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Never rewrite a reservation or its period, and keep 13 months. Refuse an unsafe file instead of repairing it. Order permits and stops with one lock, so a stop means "no new calls", not "no calls in progress".
 
 **Consequence.** Limits are stricter: a clock that moves back a day blocks calls, and a loose folder blocks startup. A permitted call can still go out after a stop.
+
+## LH-013: Every idea says how its reason could fail
+**Context.** The rubric asks whether a reason is specific enough to be wrong, but ideas named only a primary metric and a general diagnostic one. A win could then be credited to a reason that nobody checked.
+
+**Decision.** Each proposal names one sign to compare in both arms and the direction it should move. Code rejects a sign that repeats the guardrail or a metric. Trusted text says that it is diagnostic only.
+
+**Consequence.** Teams learn from wins and losses. The sign needs its own event, which may not exist yet. The scoring set changed, so earlier scoring files no longer match. Nobody had scored it.

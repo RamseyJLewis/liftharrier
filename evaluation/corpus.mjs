@@ -1,10 +1,10 @@
 // Offline practitioner evaluation set. No provider, customer data or automatic quality score.
 import { createHash } from 'node:crypto';
-import { CONTEXTS, GOALS, FRICTIONS, approveBrief, assembleProposals, localDraft, previewBrief, templateProposals } from '../demo/core.mjs';
+import { CONTEXTS, GOALS, FRICTIONS, approveBrief, describeReasonCheck, assembleProposals, localDraft, previewBrief, templateProposals } from '../demo/core.mjs';
 import { TEMPLATES } from '../demo/templates.mjs';
 import { CONTROLS } from './controls.mjs';
 
-export const CORPUS_SCHEMA = 'harrier-lift-evaluation/2';
+export const CORPUS_SCHEMA = 'harrier-lift-evaluation/3';
 export const SETS = Object.freeze(['core', 'full']);
 const digest = value => createHash('sha256').update(value).digest('hex');
 
@@ -22,6 +22,7 @@ const visible = (brief, idea) => ({
   pageType: brief.context, goal: brief.goal, suspectedFriction: brief.friction,
   title: idea.title, hypothesis: idea.hypothesis, control: idea.control, variant: idea.variant,
   primaryMetric: idea.primaryMetric, secondaryMetric: idea.secondaryMetric, effort: idea.effort,
+  reasonCheck: describeReasonCheck(idea.experiment.reasonCheck),
   confirmFirst: idea.experiment.prerequisite, guardrail: idea.experiment.guardrail
 });
 

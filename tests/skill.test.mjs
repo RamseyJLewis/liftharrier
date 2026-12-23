@@ -41,7 +41,7 @@ test('package follows the Agent Skills format and holds only the listed text fil
 });
 
 test('instructions list the real values, fields and rubric', async () => {
-  for (const value of [...CONTEXTS, ...GOALS, ...FRICTIONS, ...EVIDENCE_LEVELS, ...Object.keys(PROPOSAL_LIMITS), 'effort']) assert.ok(skill.includes('`' + value + '`') || skill.includes('"' + value + '"'), value);
+  for (const value of [...CONTEXTS, ...GOALS, ...FRICTIONS, ...EVIDENCE_LEVELS, ...Object.keys(PROPOSAL_LIMITS), 'reasonDirection', 'effort']) assert.ok(skill.includes('`' + value + '`') || skill.includes('"' + value + '"'), value);
   const rubric = await readFile(join(folder, 'references/rubric.md'), 'utf8');
   for (const r of RUBRIC) for (const a of r.anchors) assert.ok(rubric.includes(a));
   const example = JSON.parse(/```json\n([\s\S]+?)```/.exec(skill)[1]);
@@ -61,6 +61,7 @@ test('valid proposals give an unreviewed draft that is labeled as agent-written'
   assert.match(r.out, /self-reported, not inspected/);
   assert.equal((r.out.match(/^## \d\. /gm) ?? []).length, 3);
   assert.match(r.out, /Lead completion rate \(primary\)/);
+  assert.equal((r.out.match(/^- Check the reason: .+ \(expected to (?:rise|fall)\)\. /gm) ?? []).length, 3);
 });
 
 test('problems name the field and rule, and never repeat the rejected text', async () => {
@@ -71,6 +72,8 @@ test('problems name the field and rule, and never repeat the rejected text', asy
     [changed({ primaryMetric: 'SECRETWORD' }), /needs exactly these fields/],
     [changed({ title: templateProposals(brief)[1].title }), /proposals 1 and 2 have nearly the same title/],
     [changed({ effort: 'tiny' }), /effort must be/],
+    [changed({ reasonDirection: 'SECRETWORD' }), /reasonDirection must be rise or fall/],
+    [changed({ reasonSignal: 'Lead completion rate' }), /reasonSignal must differ from the guardrail and the metrics/],
     [{ brief: { ...brief, context: 'SECRETWORD' }, proposals: templateProposals(brief) }, /brief must use only/],
     [{ brief, proposals: [] }, /exactly three/],
     ['{ SECRETWORD', /must be JSON/],

@@ -1,5 +1,5 @@
 // A local human-review artifact, not an automated evidence/quality score.
-import {validateLocalDraft,describeEvidence,describeFriction,describeElement} from './core.mjs';
+import {validateLocalDraft,describeEvidence,describeFriction,describeElement,describeReasonCheck} from './core.mjs';
 import {RUBRIC,RUBRIC_VERSION} from './rubric.mjs';
 export {RUBRIC,RUBRIC_VERSION};
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
@@ -47,6 +47,7 @@ export function reviewPacket(draft){
   '**Effort estimate:** '+md(idea.effort),
   '**Measurement:** '+md(idea.measurement),
   '**Rationale (assumption):** '+md(idea.rationale),
+  '**Check the reason:** '+md(describeReasonCheck(idea.experiment.reasonCheck))+'. '+md(idea.experiment.reasonCheck.use),
   '**Source:** template '+md(idea.attribution.templateId)+'; friction selected in the brief',
   '**Not observed:** '+md(idea.attribution.notObserved.join(', ')),
   '**Confirm first:** '+md(idea.experiment.prerequisite),

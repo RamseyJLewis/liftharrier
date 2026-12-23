@@ -7,7 +7,7 @@ import { MAX_NOTE } from './progress.mjs';
 
 export { parseCsv, toCsv };
 
-export const contentKeys = Object.freeze(['pageType', 'goal', 'suspectedFriction', 'title', 'hypothesis', 'control', 'variant', 'primaryMetric', 'secondaryMetric', 'effort', 'confirmFirst', 'guardrail']);
+export const contentKeys = Object.freeze(['pageType', 'goal', 'suspectedFriction', 'title', 'hypothesis', 'control', 'variant', 'primaryMetric', 'secondaryMetric', 'effort', 'reasonCheck', 'confirmFirst', 'guardrail']);
 const scoreKeys = Object.freeze(RUBRIC.map(x => x.key));
 export const COLUMNS = Object.freeze(['rowId', ...contentKeys, ...scoreKeys, 'notes']);
 export function worksheetCsv(corpus, reviewer = 'R1') {

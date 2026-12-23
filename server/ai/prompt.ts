@@ -1,9 +1,9 @@
 // Builds the only text that a provider would ever receive. It comes from fixed strings chosen by
 // the validated brief, so no page content, customer data or free text can enter the prompt.
-import { PROPOSAL_LIMITS, describeElement, validateBrief } from '../../demo/core.mjs';
+import { DIRECTIONS, PROPOSAL_LIMITS, describeElement, validateBrief } from '../../demo/core.mjs';
 import type { Brief, ModelRequest } from './contract.ts';
 
-export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/2';
+export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/3';
 
 const pages: Record<string, string> = { ecommerce: 'an e-commerce product page', saas: 'a SaaS landing page', content: 'a content page' };
 const goals: Record<string, string> = { conversion: 'participant conversion rate', engagement: 'participant engagement rate', lead: 'participant lead completion rate' };
@@ -15,6 +15,7 @@ const system = [
   'Return exactly three clearly different proposals as JSON matching the schema, and nothing else.',
   'Each variant is one isolated change that a team could build and compare with the current page.',
   'Each rationale is one assumption that a test could fail to support. Use "may", "might" or "could" and no numbers.',
+  'In reasonSignal, name something to compare in both versions that shows whether the rationale holds, other than the primary metric or the guardrail. In reasonDirection, say whether it should rise or fall.',
   'In requires, name what a person must confirm exists. In guardrail, name the main harm to monitor.',
   'Do not predict results, cite studies, promise outcomes, include links or markup, or propose deceptive designs.'
 ].join('\n');
@@ -27,9 +28,10 @@ const outputSchema = Object.freeze({
       type: 'array', minItems: 3, maxItems: 3,
       items: {
         type: 'object', additionalProperties: false,
-        required: [...Object.keys(PROPOSAL_LIMITS), 'effort'],
+        required: [...Object.keys(PROPOSAL_LIMITS), 'reasonDirection', 'effort'],
         properties: {
           ...Object.fromEntries(Object.entries(PROPOSAL_LIMITS).map(([key, max]) => [key, text(max)])),
+          reasonDirection: { type: 'string', enum: [...DIRECTIONS] },
           effort: { type: 'string', enum: ['low', 'medium', 'high'] }
         }
       }

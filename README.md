@@ -54,14 +54,15 @@ npm run test:browser      # needs Chrome and a matching ChromeDriver
 
 ## How a hypothesis is built
 
-A template, or later a model, writes only a **proposal**: title, variant, rationale, effort, prerequisite and guardrail. Trusted code adds the hypothesis sentence, metrics, order, evidence status and next step, so proposal text cannot change them.
+A template, or later a model, writes only a **proposal**: title, variant, rationale, a sign that would support the rationale, effort, prerequisite and guardrail. Trusted code adds the hypothesis sentence, metrics, order, evidence status and next step, so proposal text cannot change them.
 
 - **Order** reflects estimated effort only, never predicted impact.
 - **Evidence you already have** and **what is on the page** are your own statements. LiftHarrier does not check them. Ideas that need something you mark as missing are left out.
 - **Measurement plans** are proposed and unverified. Define events, attribution window, assigned population, guardrails and decisions before launch.
+- **Check the reason** names something to compare in both arms, and where it should move. If it does not move that way, the reason is not supported, even when the main metric improves.
 - **Text checks** reject known bad patterns. They do not prove that text is true or useful.
 
-Drafts use the schema `harrier-ideate-draft/5`.
+Drafts use the schema `harrier-ideate-draft/6`.
 
 ## Limitations
 

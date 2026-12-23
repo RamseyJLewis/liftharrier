@@ -22,7 +22,7 @@
     return [
       ['Page type', data.names[c.pageType]], ['Goal', data.names[c.goal]], ['Suspected friction', data.names[c.suspectedFriction]],
       ['Control', c.control], ['Variant', c.variant], ['Metrics', c.primaryMetric + ' (primary), ' + c.secondaryMetric + ' (diagnostic)'],
-      ['Estimated effort', c.effort], ['Confirm first', c.confirmFirst], ['Guardrail', c.guardrail]
+      ['Estimated effort', c.effort], ['Check the reason', c.reasonCheck], ['Confirm first', c.confirmFirst], ['Guardrail', c.guardrail]
     ];
   }
 

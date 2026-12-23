@@ -82,6 +82,26 @@ test('known bad text is rejected with the expected rule', () => {
   }
 });
 
+test('every idea names a sign that could count against its reason', () => {
+  const all = Object.values(TEMPLATES).flat(), metrics = [...new Set(briefs.flatMap(b => generateIdeas(b).flatMap(i => [i.primaryMetric, i.secondaryMetric])))];
+  assert.equal(new Set(all.map(t => t.reasonSignal)).size, all.length);
+  for (const t of all) {
+    assert.ok(['rise', 'fall'].includes(t.reasonDirection), t.id);
+    for (const other of [t.guardrail, t.requires, ...metrics]) assert.ok(!nearDuplicate(t.reasonSignal, other), t.id);
+  }
+  for (const b of briefs) for (const { attribution, experiment: { reasonCheck } } of generateIdeas(b)) {
+    const template = all.find(t => t.id === attribution.templateId);
+    assert.deepEqual([reasonCheck.signal, reasonCheck.expected], [template.reasonSignal, template.reasonDirection]);
+    assert.match(reasonCheck.use, /^Diagnostic only\..*both arms.*not supported, even if the primary metric improves\.$/);
+  }
+  const { guardrail } = changed({})[0];
+  for (const change of [{ reasonSignal: guardrail + '.' }, { reasonSignal: 'Engagement rate' }, { reasonSignal: 'the PRIMARY CTA click rate' }, { reasonDirection: 'up' }, { reasonDirection: undefined }, { reasonSignal: 'Participants who will always convert' }]) {
+    assert.throws(() => validateProposals(changed(change)), /INVALID_PROPOSAL/, JSON.stringify(change));
+  }
+  const packet = reviewPacket(localDraft(approveBrief(previewBrief(brief), true)));
+  assert.equal(packet.match(/\*\*Check the reason:\*\* .+ \(expected to (?:rise|fall)\)\. Diagnostic only\./g).length, 3);
+});
+
 test('proposal bounds, modal rationale, duplicates and accessors fail closed', () => {
   assert.deepEqual(validateProposals(templateProposals(brief)), templateProposals(brief));
   for (const [key, max] of Object.entries(PROPOSAL_LIMITS)) for (const value of ['', ' padded', 'a'.repeat(max + 1), null, 7]) {

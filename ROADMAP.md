@@ -85,3 +85,7 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 
 ## Sprint 15: Harrier CX wording
 - [x] README, demo and scoring page use the wording from draft PR #11. The README lists the technology that the branch really uses. Colors and marks already match Harrier CX design tokens 0.3.1.
+
+## Sprint 16: reasons that can fail
+- [x] All 33 templates and 6 controls name a sign that would support the reason, with a direction. The same rule applies to model and agent proposals.
+- [ ] Practitioners judge whether each sign is measurable and separates the reason from other causes.
