@@ -2,6 +2,7 @@
 import { RUBRIC, RUBRIC_VERSION } from '../demo/rubric.mjs';
 import { frozenNumber } from './frozen.mjs';
 import { REVIEWER } from './order.mjs';
+import { POLICY } from './policy.mjs';
 
 const keys = RUBRIC.map(x => x.key);
 const round = x => Math.round(x * 1000) / 1000;
@@ -18,17 +19,15 @@ export function weightedKappa(pairs) {
   return expected === 0 ? null : round(1 - observed / expected);
 }
 
-// Fixed before scoring. Kappa can be low or null when almost every score is the same, so very high
-// exact agreement is enough by itself. These limits are a convention, not a law of statistics.
-export const AGREEMENT = Object.freeze({ kappa: 0.6, exact: 0.9 });
-export const agreementResult = (exact, kappa) => exact >= AGREEMENT.exact || (kappa !== null && kappa >= AGREEMENT.kappa) ? 'enough' : 'low';
+export const agreementResult = (exact, kappa) => exact >= POLICY.agreement.exact || (kappa !== null && kappa >= POLICY.agreement.kappa) ? 'enough' : 'low';
 
 // Fixed before scoring: any 0 rejects, two reviewers 2 points apart must talk first, all 2s accept.
 export function decide(scoreSets) {
-  const spread = keys.some(k => Math.max(...scoreSets.map(s => s[k])) - Math.min(...scoreSets.map(s => s[k])) === 2);
+  const { discussSpread, rejectScore, reviseScore } = POLICY.decisions;
+  const spread = keys.some(k => Math.max(...scoreSets.map(s => s[k])) - Math.min(...scoreSets.map(s => s[k])) >= discussSpread);
   if (spread) return 'discuss';
   const all = scoreSets.flatMap(s => keys.map(k => s[k]));
-  return all.includes(0) ? 'reject' : all.includes(1) ? 'revise' : 'accept';
+  return all.includes(rejectScore) ? 'reject' : all.includes(reviseScore) ? 'revise' : 'accept';
 }
 
 const severity = ['accept', 'revise', 'discuss', 'reject'];
@@ -65,11 +64,11 @@ export function summarize(corpus, reviews) {
   };
 
   return {
-    schema: 'harrier-lift-evaluation-summary/2', rubric: RUBRIC_VERSION, set: corpus.set, corpusDigest: corpus.digest, frozenSet: frozenNumber(corpus), reviewers,
+    schema: 'harrier-lift-evaluation-summary/3', rubric: RUBRIC_VERSION, policy: POLICY.version, set: corpus.set, corpusDigest: corpus.digest, frozenSet: frozenNumber(corpus), reviewers,
     interpretation: 'Human opinions about synthetic hypotheses. Not evidence of lift, model quality or release approval. Count templates, not rows, because rows that share a template are not independent.',
     controlCheck: reviewers.map(reviewer => {
-      const missed = controls.filter(c => at(reviewer, c)[c.flaw] === 2).map(c => c.flaw);
-      return { reviewer, controls: controls.length, missed, result: missed.length > 1 ? 'recalibrate' : 'ok' };
+      const missed = controls.filter(c => at(reviewer, c)[c.flaw] === POLICY.controls.missedAt).map(c => c.flaw);
+      return { reviewer, controls: controls.length, missed, result: missed.length > POLICY.controls.mostMissed ? 'recalibrate' : 'ok' };
     }),
     agreementAvailable: reviewers.length > 1,
     dimensions, templates, totals: { calibration: tally('calibration'), reserve: tally('reserve') }

@@ -16,7 +16,7 @@ It does not read a page, check evidence, predict a result or save work between v
 | The package holds only the page | Engineering check done | A fixed list of files with SHA-256 checksums. No server, scoring or old script files |
 | Automated keyboard, 320 px and accessibility checks | Done in Chrome | CI runs them on every change. They find only some problems |
 | Automated Firefox and Safari checks | Done when CI passes on the exact commit | Main journeys at 600 px and wider. In Safari, choosing a real file on the scoring page is not covered |
-| Scoring set | Frozen as set 1 | [Product evaluation](PRODUCT-EVALUATION.md) |
+| Scoring set | Frozen as set 2 | [Product evaluation](PRODUCT-EVALUATION.md) |
 | Approval to send the set to practitioners | Open | ChatGPT's review, then Ramsey |
 | One practitioner judges the 33 signs | Open | Ramsey, or somebody Ramsey names |
 | Two other practitioners score the ideas | Open | Ramsey names them. The release criterion is in [Product evaluation](PRODUCT-EVALUATION.md) |

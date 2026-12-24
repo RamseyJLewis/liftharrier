@@ -10,14 +10,16 @@ import { GOALS, measurementContract } from '../demo/core.mjs';
 import { RUBRIC } from '../demo/rubric.mjs';
 import { TEMPLATES } from '../demo/templates.mjs';
 import { CONTROLS } from '../evaluation/controls.mjs';
-import { basisOf, buildCorpus } from '../evaluation/corpus.mjs';
+import { basisOf, buildCorpus, rowsOf } from '../evaluation/corpus.mjs';
 import { COLUMNS, parseCsv, readWorksheet, reviewerGuide, toCsv, worksheetCsv } from '../evaluation/worksheet.mjs';
 import { sameFields } from '../evaluation/csv.mjs';
 import { orderFor } from '../evaluation/order.mjs';
 import { NOT_THESE_IDEAS, restoreAnswers } from '../evaluation/progress.mjs';
 import { reviewPage } from '../evaluation/review-page.mjs';
 import { FROZEN, frozenNumber } from '../evaluation/frozen.mjs';
-import { AGREEMENT, agreementResult, decide, summarize, weightedKappa } from '../evaluation/summary.mjs';
+import { POLICY } from '../evaluation/policy.mjs';
+import { releaseCheck } from '../evaluation/release.mjs';
+import { agreementResult, decide, summarize, weightedKappa } from '../evaluation/summary.mjs';
 
 const keys = RUBRIC.map(r => r.key), core = buildCorpus('core');
 // Synthetic scores for testing the tool. These are not human judgments.
@@ -170,8 +172,63 @@ test('the scoring set is frozen: a change needs a new entry, and old entries sta
   assert.equal(frozenNumber(buildCorpus('core', basisOf(RUBRIC.slice(1), []))), null);
 });
 
+test('changing only hidden labels or the scoring policy breaks the freeze and rejects finished sheets', () => {
+  const plans = GOALS.map(goal => measurementContract({ context: 'saas', goal, friction: 'clarity', evidence: 'none' }));
+  const basis = policy => basisOf(RUBRIC, plans, policy), own = buildCorpus('core', basis(POLICY)), done = sheet(own, honest);
+  const relabel = (kind, change) => { const rows = rowsOf('core'), at = rows.findIndex(r => r.kind === kind); rows[at] = { ...rows[at], ...change }; return buildCorpus('core', basis(POLICY), rows); };
+  assert.equal(readWorksheet(done, buildCorpus('core', basis(POLICY), rowsOf('core'))).size, own.entries.length);
+  const changed = {
+    split: relabel('template', { split: 'reserve' }), group: relabel('template', { group: 'clarity/other' }), kind: relabel('template', { kind: 'control', flaw: 'risk' }),
+    flaw: relabel('control', { flaw: 'risk' }),
+    controls: buildCorpus('core', basis({ ...POLICY, controls: { ...POLICY.controls, mostMissed: 2 } })),
+    agreement: buildCorpus('core', basis({ ...POLICY, agreement: { ...POLICY.agreement, kappa: 0.4 } })),
+    release: buildCorpus('core', basis({ ...POLICY, releaseRequires: 'review-finished' })),
+    order: buildCorpus('core', basis(POLICY), rowsOf('core').reverse())
+  };
+  for (const [name, corpus] of Object.entries(changed)) {
+    assert.deepEqual(corpus.entries.map(e => JSON.stringify(e.content)).sort(), own.entries.map(e => JSON.stringify(e.content)).sort(), name);
+    assert.notEqual(corpus.digest, own.digest, name);
+    assert.throws(() => readWorksheet(done, corpus), /CONTENT_CHANGED/, name);
+  }
+  const rows = rowsOf('core'); rows[0] = { ...rows[0], split: 'reserve' };
+  assert.equal(frozenNumber(buildCorpus('core', undefined, rows)), null);
+});
+
+test('the release check separates a finished review from accepted templates', () => {
+  const read = (scoreFor, edit = x => x) => readWorksheet(edit(sheet(core, scoreFor)), core), pair = (a, b) => new Map([['R1', a], ['R2', b]]);
+  const good = read(honest), all = Object.values(TEMPLATES).flat().length, target = 'clarity/cta-copy';
+  const accepted = releaseCheck(core, pair(good, good));
+  assert.deepEqual([accepted.reviewComplete, accepted.qualityMet, accepted.open, accepted.accepted.length, accepted.notAccepted], [true, true, [], all, []]);
+
+  // Both reviewers reject everything: the review is finished, and nothing may ship.
+  const zero = releaseCheck(core, pair(read(() => 0), read(() => 0)));
+  assert.deepEqual([zero.reviewComplete, zero.qualityMet, zero.accepted, zero.notAccepted.length], [true, false, [], all]);
+  assert.ok(zero.notAccepted.every(t => t.decision === 'reject'));
+  // One template that needs revision is enough to fail.
+  const revise = read((e, k) => e.group === target && k === 'goalFit' ? 1 : honest(e, k));
+  const one = releaseCheck(core, pair(revise, revise));
+  assert.deepEqual([one.reviewComplete, one.qualityMet, one.notAccepted], [true, false, [{ templateId: target, decision: 'revise' }]]);
+
+  const blocked = (result, reason) => { assert.equal(result.reviewComplete, false); assert.equal(result.qualityMet, false); assert.ok(result.open.some(o => o.startsWith(reason)), reason + ' ' + result.open); };
+  blocked(releaseCheck(core, new Map([['R1', good]])), 'TOO_FEW_REVIEWERS');
+  blocked(releaseCheck(core, pair(good, read(() => 2))), 'CONTROLS_MISSED R2');
+  blocked(releaseCheck(core, pair(good, read((e, k) => k === 'risk' && e.kind === 'template' ? 1 : honest(e, k)))), 'LOW_AGREEMENT risk');
+  const loose = buildCorpus('core', basisOf(RUBRIC, [])), looseSheet = readWorksheet(sheet(loose, honest), loose);
+  blocked(releaseCheck(loose, pair(looseSheet, looseSheet)), 'SET_NOT_FROZEN');
+
+  // A row 2 points apart needs a discussion, and only such a row may change, with a new reason.
+  const low = read((e, k) => e.group === target && k === 'risk' ? 0 : honest(e, k)), row = core.entries.find(e => e.group === target).rowId;
+  blocked(releaseCheck(core, pair(good, low)), 'NOT_RESOLVED ' + row);
+  const noted = (scores, id, notes) => new Map([...scores].map(([key, value]) => [key, key === id ? { ...value, notes } : value]));
+  blocked(releaseCheck(core, pair(good, low), pair(good, good)), 'CHANGE_NOT_EXPLAINED R2 ' + row);
+  const settled = releaseCheck(core, pair(good, low), pair(good, noted(good, row, 'Discussed: the risk is covered by the guardrail')));
+  assert.deepEqual([settled.reviewComplete, settled.qualityMet], [true, true]);
+  blocked(releaseCheck(core, pair(revise, revise), pair(good, good)), 'CHANGED_WITHOUT_DISCUSSION R1');
+  assert.throws(() => releaseCheck(core, pair(good, good), new Map([['R1', good]])), /REVIEWERS_DIFFER/);
+});
+
 test('agreement limits are fixed before scoring', () => {
-  assert.deepEqual(AGREEMENT, { kappa: 0.6, exact: 0.9 });
+  assert.deepEqual(POLICY.agreement, { kappa: 0.6, exact: 0.9 });
   assert.deepEqual([[0.7, 0.6], [0.7, 0.599], [0.9, 0], [0.9, null], [0.899, null]].map(([e, k]) => agreementResult(e, k)), ['enough', 'low', 'enough', 'enough', 'low']);
 });
 
@@ -216,6 +273,13 @@ test('command line builds, refuses to overwrite, and summarizes', async () => {
     assert.equal(blank.status, 1);
     assert.match(blank.stderr, /R1: WORKSHEET_INCOMPLETE/);
     await writeFile(join(out, 'done.csv'), sheet(core, honest));
+    await writeFile(join(out, 'zero.csv'), sheet(core, () => 0));
+    const release = (...sheets) => spawnSync(process.execPath, [cli, 'release', 'core', ...sheets.map(([id, name]) => id + '=' + join(out, name))], { encoding: 'utf8' });
+    assert.equal(release(['R1', 'done.csv'], ['R2', 'done.csv']).status, 0);
+    const rejected = release(['R1', 'zero.csv'], ['R2', 'zero.csv']);
+    assert.equal(rejected.status, 1); assert.equal(JSON.parse(rejected.stdout).reviewComplete, true);
+    assert.match(JSON.parse(release(['R1', 'zero.csv'], ['R2', 'zero.csv'], ['R1-final', 'done.csv'], ['R2-final', 'done.csv']).stdout).open[0], /CHANGED_WITHOUT_DISCUSSION/);
+    assert.match(release(['R1', 'done.csv'], ['R3-final', 'done.csv']).stderr, /Usage/);
     assert.equal(JSON.parse(execFileSync(process.execPath, [cli, 'summarize', 'core', 'R1=' + join(out, 'done.csv')], { encoding: 'utf8' })).controlCheck[0].result, 'ok');
   } finally { await rm(temp, { recursive: true, force: true }); }
 });

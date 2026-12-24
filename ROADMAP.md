@@ -89,8 +89,9 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 ## Sprint 16: reasons that can fail
 - [x] All 33 templates and 6 controls name a sign that would support the reason, with a direction. The same rule applies to model and agent proposals.
 - [x] Review fixes: signs that only tracked the change, repeated the main outcome or left out participants were replaced. Every sign is marked as proposed and unverified.
-- [x] Set 1 is frozen, with agreement limits fixed before any score exists.
-- [ ] A practitioner who will not score the set judges the 33 signs. Any change becomes frozen set 2.
+- [x] Set 2 is frozen, with its hidden labels and scoring rules, before any score exists. Set 1 was withdrawn unseen.
+- [x] The release check needs a finished review and every template accepted.
+- [ ] A practitioner who will not score the set judges the 33 signs. Any change becomes frozen set 3.
 
 ## Sprint 17: private beta preparation
 - [x] Main journeys of the preview and the scoring page run in Firefox and Safari in CI.
