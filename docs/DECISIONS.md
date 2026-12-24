@@ -98,3 +98,10 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 **Decision.** Ramsey chose on 2026-12-24 to reserve all rights for the version from December 2026 onward. The original scripts keep the MIT terms named in their README.
 
 **Consequence.** The new version comes with no open-source license. GitHub users can still view and fork the public repository under GitHub's terms, so this does not stop copies on GitHub. It takes back no permission given earlier: draft branches named MIT until this change, and copies taken before it may stay under those terms. Third-party packages keep their own licenses and notices. Ramsey can still choose an open-source license later.
+
+## LH-017: Freeze the scoring set before anyone sees it
+**Context.** The plan was to freeze the set after a practitioner judged the 33 signs. Review asked that nobody receives a set that is still changing.
+
+**Decision.** Freeze set 1 now, by digest, with a test. A practitioner's comments lead to set 2 instead of silent edits. Set the agreement limits now, before any score exists.
+
+**Consequence.** Everyone can name exactly what they reviewed. A useful comment costs a new set. Freezing approves neither the ideas nor sending them out.

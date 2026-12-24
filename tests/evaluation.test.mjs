@@ -16,7 +16,8 @@ import { sameFields } from '../evaluation/csv.mjs';
 import { orderFor } from '../evaluation/order.mjs';
 import { NOT_THESE_IDEAS, restoreAnswers } from '../evaluation/progress.mjs';
 import { reviewPage } from '../evaluation/review-page.mjs';
-import { decide, summarize, weightedKappa } from '../evaluation/summary.mjs';
+import { FROZEN, frozenNumber } from '../evaluation/frozen.mjs';
+import { AGREEMENT, agreementResult, decide, summarize, weightedKappa } from '../evaluation/summary.mjs';
 
 const keys = RUBRIC.map(r => r.key), core = buildCorpus('core');
 // Synthetic scores for testing the tool. These are not human judgments.
@@ -157,6 +158,21 @@ test('weighted kappa matches hand-worked values', () => {
   assert.equal(weightedKappa([[0, 2], [2, 0]]), -1);
   assert.equal(weightedKappa([[2, 2], [2, 2]]), null);
   assert.equal(weightedKappa([]), null);
+});
+
+test('the scoring set is frozen: a change needs a new entry, and old entries stay', () => {
+  const newest = FROZEN.at(-1);
+  // If this fails on purpose, add the next number with today's date. Never edit or remove an entry.
+  assert.deepEqual([buildCorpus('core').digest, buildCorpus('full').digest], [newest.core, newest.full]);
+  assert.deepEqual(FROZEN.map(f => f.number), FROZEN.map((_, i) => i + 1));
+  assert.equal(FROZEN[0].core, 'c52632af31beae889750559256c4215375f06aa43d267a4586b177bf4e7c444d');
+  assert.equal(frozenNumber(buildCorpus('full')), newest.number);
+  assert.equal(frozenNumber(buildCorpus('core', basisOf(RUBRIC.slice(1), []))), null);
+});
+
+test('agreement limits are fixed before scoring', () => {
+  assert.deepEqual(AGREEMENT, { kappa: 0.6, exact: 0.9 });
+  assert.deepEqual([[0.7, 0.6], [0.7, 0.599], [0.9, 0], [0.9, null], [0.899, null]].map(([e, k]) => agreementResult(e, k)), ['enough', 'low', 'enough', 'enough', 'low']);
 });
 
 test('decision rule treats a wide disagreement as unresolved', () => {

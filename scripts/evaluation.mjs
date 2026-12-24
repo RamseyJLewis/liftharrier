@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { buildCorpus } from '../evaluation/corpus.mjs';
 import { readWorksheet, reviewerGuide, worksheetCsv } from '../evaluation/worksheet.mjs';
 import { reviewPage } from '../evaluation/review-page.mjs';
+import { frozenNumber } from '../evaluation/frozen.mjs';
 import { summarize } from '../evaluation/summary.mjs';
 
 const usage = 'Usage: evaluation.mjs build <core|full> <new-folder> [reviewers, 2-10] | summarize <core|full> R1=<sheet.csv> [R2=<sheet.csv>]';
@@ -20,7 +21,7 @@ try {
       await writeFile(join(folder, 'review-R' + n + '.html'), await reviewPage(corpus, 'R' + n), { flag: 'wx' });
     }
     await writeFile(join(folder, 'GUIDE.md'), reviewerGuide(corpus), { flag: 'wx' });
-    console.log('Wrote ' + count + ' review pages with ' + corpus.entries.length + ' ideas each. Give each reviewer their own number: review-R1.html to the first, review-R2.html to the second. For a spreadsheet instead, send the worksheet with that number and GUIDE.md.\nSet digest: ' + corpus.digest);
+    console.log('Wrote ' + count + ' review pages with ' + corpus.entries.length + ' ideas each. Give each reviewer their own number: review-R1.html to the first, review-R2.html to the second. For a spreadsheet instead, send the worksheet with that number and GUIDE.md.\nSet digest: ' + corpus.digest + (frozenNumber(corpus) ? '\nThis is frozen set ' + frozenNumber(corpus) + '.' : '\nThis set is NOT frozen. Do not send it to reviewers.'));
   } else if (command === 'summarize' && rest.length > 0) {
     const corpus = buildCorpus(set), reviews = new Map();
     for (const argument of rest) {

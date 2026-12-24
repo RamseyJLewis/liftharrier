@@ -1,5 +1,6 @@
 // Summarizes completed human scores. It reports counts and disagreement, never one quality score.
 import { RUBRIC, RUBRIC_VERSION } from '../demo/rubric.mjs';
+import { frozenNumber } from './frozen.mjs';
 import { REVIEWER } from './order.mjs';
 
 const keys = RUBRIC.map(x => x.key);
@@ -16,6 +17,11 @@ export function weightedKappa(pairs) {
   for (const x of [0, 1, 2]) for (const y of [0, 1, 2]) expected += a[x] * b[y] / n * Math.abs(x - y) / 2;
   return expected === 0 ? null : round(1 - observed / expected);
 }
+
+// Fixed before scoring. Kappa can be low or null when almost every score is the same, so very high
+// exact agreement is enough by itself. These limits are a convention, not a law of statistics.
+export const AGREEMENT = Object.freeze({ kappa: 0.6, exact: 0.9 });
+export const agreementResult = (exact, kappa) => exact >= AGREEMENT.exact || (kappa !== null && kappa >= AGREEMENT.kappa) ? 'enough' : 'low';
 
 // Fixed before scoring: any 0 rejects, two reviewers 2 points apart must talk first, all 2s accept.
 export function decide(scoreSets) {
@@ -40,7 +46,10 @@ export function summarize(corpus, reviews) {
     const pairs = reviewers.flatMap((r, i) => reviewers.slice(i + 1).map(s => ({ reviewers: [r, s], scores: rows.map(row => [at(r, row)[key], at(s, row)[key]]) })));
     return [key, {
       counts: { fails: counts[0], needsRevision: counts[1], acceptable: counts[2] },
-      agreement: pairs.map(p => ({ reviewers: p.reviewers, exact: round(p.scores.filter(([x, y]) => x === y).length / rows.length), weightedKappa: weightedKappa(p.scores) }))
+      agreement: pairs.map(p => {
+        const exact = p.scores.filter(([x, y]) => x === y).length / rows.length, kappa = weightedKappa(p.scores);
+        return { reviewers: p.reviewers, exact: round(exact), weightedKappa: kappa, result: agreementResult(exact, kappa) };
+      })
     }];
   }));
 
@@ -56,7 +65,7 @@ export function summarize(corpus, reviews) {
   };
 
   return {
-    schema: 'harrier-lift-evaluation-summary/1', rubric: RUBRIC_VERSION, set: corpus.set, corpusDigest: corpus.digest, reviewers,
+    schema: 'harrier-lift-evaluation-summary/2', rubric: RUBRIC_VERSION, set: corpus.set, corpusDigest: corpus.digest, frozenSet: frozenNumber(corpus), reviewers,
     interpretation: 'Human opinions about synthetic hypotheses. Not evidence of lift, model quality or release approval. Count templates, not rows, because rows that share a template are not independent.',
     controlCheck: reviewers.map(reviewer => {
       const missed = controls.filter(c => at(reviewer, c)[c.flaw] === 2).map(c => c.flaw);
