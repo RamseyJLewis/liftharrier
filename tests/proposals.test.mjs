@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { CONTEXTS, GOALS, FRICTIONS, EVIDENCE_LEVELS, PROPOSAL_LIMITS, approveBrief, previewBrief, assembleProposals, generateIdeas, localDraft, measurementContract, templateProposals, validateLocalDraft, validateProposals } from '../demo/core.mjs';
 import { TEMPLATES } from '../demo/templates.mjs';
 import { TEXT_RULES, nearDuplicate, textProblems } from '../demo/text-policy.mjs';
-import { ACCEPTED, KNOWN_GAPS, REJECTED } from '../evaluation/text-rule-cases.mjs';
+import { ACCEPTED, KNOWN_FALSE_ALARMS, KNOWN_GAPS, REJECTED } from '../evaluation/text-rule-cases.mjs';
 import { CONTROLS } from '../evaluation/controls.mjs';
 import { reviewPacket } from '../demo/review-packet.mjs';
 
@@ -96,7 +96,9 @@ test('text examples: bad ones are rejected, ordinary ones pass, and the known ga
   assert.deepEqual([...ACCEPTED, ...fields].filter(caught), []);
   // If a rule now catches one of these, move it to REJECTED and correct the count in the README.
   assert.deepEqual(KNOWN_GAPS.filter(caught), []);
-  assert.equal(new Set([...REJECTED, ...ACCEPTED, ...KNOWN_GAPS]).size, REJECTED.length + ACCEPTED.length + KNOWN_GAPS.length);
+  assert.deepEqual(KNOWN_FALSE_ALARMS.filter(t => !caught(t)), []);
+  const all = [...REJECTED, ...ACCEPTED, ...KNOWN_FALSE_ALARMS, ...KNOWN_GAPS];
+  assert.equal(new Set(all).size, all.length);
 });
 
 test('every idea names a sign that could count against its reason', () => {

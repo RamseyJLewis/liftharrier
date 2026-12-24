@@ -79,9 +79,11 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 ## LH-014: Wider text rules, and a person's checklist for what they miss
 **Context.** The rules caught 1 of 40 new bad examples. They missed claimed observations, amounts in words, copied letters from other alphabets, unfair targeting and common deceptive designs.
 
-**Decision.** Add rules for those groups and keep the examples as tests. Measure once with 30 further bad examples that no rule was written for, and keep the misses in `evaluation/text-rule-cases.mjs`. Agent-written drafts start with a list that a person must check.
+**Decision.** Add rules for those groups and keep the examples as tests. Measure once with 30 further bad examples that no rule was written for, and keep the misses in `evaluation/text-rule-cases.mjs`. Agent-written drafts start with a list that a person must check. It covers the problem and its evidence, other causes of a difference, the guardrail, and honest and fair wording.
 
-**Consequence.** All 40 examples are now rejected, but only 2 of the 30 further ones. A word list does not generalize, so passing it must never be shown as approval, and adding more words is not the way to make model output safe. Before a real provider is used, a person or a separately tested classifier must judge each idea. The examples were written by the same author as the rules, so real misses may differ. Some harmless text will be rejected.
+**Consequence.** All 40 examples are now rejected, but only 2 of the 30 further ones. A word list does not generalize, so passing it must never be shown as approval, and adding more words is not the way to make model output safe. Before a real provider is used, a person or a separately tested classifier must judge each idea. The examples were written by the same author as the rules, so real misses may differ. The rules are a wording check, not a safety approval.
+
+In a further set of 30 harmless texts about removing, forbidding or explaining bad practices, 13 were rejected. One was an error in a new rule and is fixed. The other 12 are kept as known false alarms: an exception for "remove" or "not" would let bad text through behind those words. This set had the same author too, so it is not independent evidence. Someone else should write the next one.
 
 ## LH-015: An operator command to stop and resume AI calls
 **Context.** The shared stop survived restarts, but nobody could trip or clear it without editing the database, and clearing it would have erased the reason.
