@@ -44,7 +44,7 @@ Cursor note: on that date the Cursor documentation address redirected to a page 
 1. Run it in Claude Code, Codex and Cursor with a fixed set of requests, including ones that should not trigger it, and record the results. This uses each tool's own paid or subscription access, so it needs approval.
 2. Validate with the format's reference tool, `skills-ref`. The tests here cover the same naming and length rules, but that tool has not been run.
 3. Have a practitioner score agent-written ideas with the evaluation worksheet.
-4. Add a license file. The README mentions MIT terms, but this branch has no `LICENSE` file, so the terms are unclear to a user.
+4. Decide what a user of the skill may do with it, and state that in the package. The rights to this version are reserved, so a user has no stated permission yet.
 5. Set a version and publish a checksum for each release.
 
 ## Agensi, after the MVP

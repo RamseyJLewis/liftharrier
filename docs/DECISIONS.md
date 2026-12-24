@@ -91,3 +91,10 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 **Decision.** Add a local command with status, stop, reconcile and clear. Every stop is a new event in a history that cannot be edited. Clearing needs the newest number, every reason and a note. Calls with unknown cost must be reconciled, or accepted by their exact number while they stay charged in full. Such calls are kept past the 13 months until resolved, and each reconciliation keeps the estimate it replaced. The gateway gets no way to clear or reconcile.
 
 **Consequence.** Resuming is slower on purpose and leaves a record. A lost call cannot block forever, but accepting it is a visible choice. Anyone with the server account can use the command, and the note does not identify the person. A wrong reconciled cost can free budget, so a real provider needs a bill that shows single calls, and a second person or an import to confirm it. The file layout is now version 5, and older files are refused. None is in use.
+
+## LH-016: Keep the rights to the new version
+**Context.** The README said MIT, but the repository had no license file.
+
+**Decision.** Ramsey chose on 2026-12-24 to reserve all rights for the version from December 2026 onward. The original scripts keep the MIT terms named in their README.
+
+**Consequence.** Others have no permission to reuse the new code, although they can read it here. Ramsey can still choose an open-source license later. Draft branches named MIT until this change, so copies taken before it may stay under those terms.

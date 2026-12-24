@@ -82,6 +82,6 @@ Drafts use the schema `harrier-ideate-draft/6`.
 
 ## License
 
-MIT (existing license terms unchanged).
+All rights reserved for the version from December 2026 onward. The original scripts were published with a README that says MIT, and keep those terms.
 
 Built by [Ramsey Lewis](https://ramseyjlewis.com).
