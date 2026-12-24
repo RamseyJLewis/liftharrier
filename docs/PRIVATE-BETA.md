@@ -20,8 +20,9 @@ It does not read a page, check evidence, predict a result or save work between v
 | Safari opens a real saved file | Open | A person, in Safari on a Mac, on the final version: open the scoring page, score one idea with made-up scores, choose "Save progress file", reload, and choose that file under "Continue from a progress file". Expect "Progress file opened." and the same scores. CI passes the contents in memory instead |
 | Scoring set | Frozen as set 2 | [Product evaluation](PRODUCT-EVALUATION.md) |
 | Approval to send the set to practitioners | Open | ChatGPT's review, then Ramsey |
-| One practitioner judges the 33 signs | Open | Ramsey, or somebody Ramsey names |
+| One practitioner judges the 33 signs | Open | Somebody Ramsey names. The steps and messages are in the [practitioner handoff](PRACTITIONER-HANDOFF.md) |
 | Two other practitioners score the ideas | Open | Ramsey names them. The set must then pass the release check in [Product evaluation](PRODUCT-EVALUATION.md): a finished review, and every template accepted. A rejected or revised idea leaves the beta, or is rewritten and reviewed again |
+| Founder usability session | Open | Ramsey, about 18 minutes with the [session page](FOUNDER-SESSION.md) |
 | Screen reader check by a person | Open | VoiceOver or NVDA, on the final version |
 | Phone and 400% zoom check by a person | Open | On the final version |
 | Private deployment | Open | Ramsey approves the exact commit and the place |

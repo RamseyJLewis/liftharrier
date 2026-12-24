@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { approveBrief, countRuledOut, describeElement, localDraft, previewBrief } from '../demo/core.mjs';
 import { TEMPLATES } from '../demo/templates.mjs';
+import { buildCorpus } from '../evaluation/corpus.mjs';
 import { FROZEN } from '../evaluation/frozen.mjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
@@ -25,8 +26,12 @@ test('the tester tasks name real choices, and the moderator checklist gives the 
   assert.ok(guide.includes('One idea, "Simplify the first step"') && guide.includes(countRuledOut(ruled.brief) + ' templates were left out'));
 });
 
-test('the tester tasks do not give away the answers', () => {
-  for (const idea of Object.values(TEMPLATES).flat()) assert.ok(!tasks.includes(idea.title), idea.title);
+test('the tester tasks do not give away the answers', async () => {
+  const founder = await read('docs/FOUNDER-SESSION.md');
+  for (const text of [tasks, founder]) {
+    for (const idea of Object.values(TEMPLATES).flat()) assert.ok(!text.includes(idea.title), idea.title);
+    assert.doesNotMatch(text, /template|\bAI\b|left out|disappear|qualitative|unreviewed|predict|PRIVATE-BETA/i);
+  }
   assert.doesNotMatch(tasks, /expect(?:ed)? (?:the|a|one|two|three|\d)|template|\bAI\b|left out|disappear|qualitative|unreviewed|predict|PRIVATE-BETA/i);
 });
 
@@ -36,4 +41,11 @@ test('the readiness page matches the code', async () => {
   assert.ok(scoringCode.includes("'Progress file opened.'") && guide.includes('"Progress file opened."'));
   assert.ok(guide.includes(Object.values(TEMPLATES).flat().length + ' written templates'));
   assert.ok(guide.includes('Frozen as set ' + FROZEN.at(-1).number));
+});
+
+test('the practitioner handoff matches the frozen set and keeps the controls out of the messages', async () => {
+  const handoff = await read('docs/PRACTITIONER-HANDOFF.md'), messages = handoff.split('\n').filter(line => line.startsWith('> ')).join('\n'), number = FROZEN.at(-1).number;
+  assert.ok(handoff.includes('frozen set ' + number + '\n') && handoff.includes('"This is frozen set ' + number + '."') && handoff.includes('becomes frozen set ' + (number + 1)));
+  assert.ok(messages.includes(Object.values(TEMPLATES).flat().length + ' invented') && messages.includes(buildCorpus('core').entries.length + ' invented'));
+  assert.doesNotMatch(messages, /control|flaw|reserve|calibration|template|repository/i);
 });
