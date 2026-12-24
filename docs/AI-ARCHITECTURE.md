@@ -45,7 +45,7 @@ These are application controls. A bug or a second instance could still overspend
 
 **Spending record.** A reservation keeps its day, month and amount for good, and a database trigger rejects changes. The actual cost is written once. If it arrives after the month ends, it counts in the month of the reservation. An unknown reservation or a second, different cost is an error that stops the gateway, so no correction is lost silently. A provider may bill a call that crosses midnight in the next period, so compare the record with the provider's bill.
 
-**Retention.** The 13 newest months with spending are kept. Older ones are deleted when the first request of a new day arrives. Counting months instead of elapsed time means that one wrong clock reading removes at most one month. Request times are deleted after 60 seconds, at the next request.
+**Retention.** The 13 newest months with spending are kept. Older ones are deleted when the first request of a new day arrives. Counting months instead of elapsed time means that one wrong clock reading removes at most one month. A permitted call without a recorded cost is never deleted, however old, until its cost is settled or reconciled. A trigger enforces this. Request times are deleted after 60 seconds, at the next request.
 
 **Clock.** Days only move forward. If the clock moves back to an earlier day, new calls are refused until it catches up. A forward jump is noticed while a gateway runs, but not if it happens while no gateway is running. After such a jump, the later budget opens early and calls are then refused until the real date catches up.
 
@@ -64,6 +64,7 @@ These are application controls. A bug or a second instance could still overspend
 
 - **Every stop counts.** Each stop gets a new number, also when calls are already stopped or the reason is the same. An old number cannot clear a newer stop. The number alone does not show that a person read every reason, so they also have to name each one.
 - **Unknown costs block clearing.** A permitted call without a recorded cost is still running or lost. Reconcile it, or add `--accept-unknown-costs` with the exact number of such calls. Accepted calls stay charged in full, still count against the budget and still appear in `status`. If a different cost arrives after reconciling, the gateway stops again.
+- **A reconciled cost is a person's word.** It replaces the estimate, so a lower cost frees budget in the period of that call. Use it only when the provider's bill shows that one call. If the bill shows only a total, accept the unknown cost instead. LiftHarrier cannot check the bill. The history keeps the call, its date, the estimate and the new cost for good, so somebody else can check it later.
 - **After clearing.** A gateway that stopped itself stays stopped until it is restarted. Other gateways continue.
 - **History.** Triggers prevent changes to these events. The gateway can stop but has no function to clear or reconcile. The note is not proof of who wrote it, and keys or personal data do not belong in it.
 - **Broken file.** Use the `isEnabled` setting or end the processes.

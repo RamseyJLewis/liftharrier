@@ -206,7 +206,7 @@ test('the limits file and its side files are private, and an unsafe file or fold
 });
 
 test('a file with other contents is refused and left alone', async () => {
-  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 3', 'PRAGMA user_version = 5']) {
+  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 4', 'PRAGMA user_version = 6']) {
     const path = newPath(), db = new DatabaseSync(path);
     db.exec(setup); db.close(); await chmod(path, 0o600);
     assert.throws(() => openSqliteLimits({ path, budget, quota }), /UNSUPPORTED_LIMITS_FILE/);
@@ -328,7 +328,8 @@ test('operator: sees spending, stops every process, and clears only the newest s
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /AI calls: STOPPED/);
   assert.match(r.out, /\$1\.250001 charged/);
-  assert.ok(r.out.includes('reconciled: ' + bill + ' (call ' + lost + ', $0.250000)'));
+  assert.ok(r.out.includes('reconciled: ' + bill + ' (call ' + lost + ' of ' + new Date(now).toISOString().slice(0, 10) + ', $0.250000 instead of the $1.500000 estimate)'));
+  assert.match(r.out, /a lower one frees budget/);
   await assert.rejects(store.ledger.settle(lost, 7), /RESERVATION_SETTLED/);
   // Reconciling does not change the number of the stop, and accepting calls that do not exist is refused.
   assert.match(clear('4', 'OPERATOR', note, '--accept-unknown-costs', '1').err, /unknown/);
@@ -357,6 +358,42 @@ test('operator: a repeated stop from another process cannot be cleared with the 
   // An automatic reason that comes back is a new stop as well, and all reasons stay visible.
   for (let i = 0; i < 25; i++) store.stop.trip(i === 0 ? 'CLOCK_JUMPED' : 'USAGE_ABOVE_ESTIMATE');
   assert.match(cli('status', path).out, /USAGE_ABOVE_ESTIMATE: 24 times[^]+CLOCK_JUMPED: 1 time,/);
+});
+
+test('a call with an unknown cost stays on record past the retention limit until it is reconciled', async () => {
+  const path = newPath(), store = open({ path }), month = n => Date.UTC(2024, n, 1);
+  const reserve = (micros, n) => store.ledger.reserve({ principal: 'a', micros, at: month(n) });
+  const [lost, late, settled, unsent] = [await reserve(5, 0), await reserve(3, 0), await reserve(1, 0), await reserve(1, 0)];
+  for (const id of [lost, late, settled]) assert.equal(store.stop.permit(id), true);
+  await store.ledger.settle(settled, 1);
+  store.stop.trip('OPERATOR');
+  const operator = openOperatorLimits(path), note = 'Accepted while waiting for the bill';
+  operator.clear(1, ['OPERATOR'], note, 2);
+  // January 2024 leaves the 13 newest months here, and more months follow.
+  for (let n = 1; n <= 30; n++) await reserve(1, n);
+  await assert.rejects(store.ledger.settle(settled, 1), /RESERVATION_UNKNOWN/);
+  await assert.rejects(store.ledger.settle(unsent, 0), /RESERVATION_UNKNOWN/);
+  let s = operator.status(month(30));
+  assert.deepEqual([s.openCalls, s.openMicros, s.oldestOpen.map(c => c.call).sort()], [2, 8, [lost, late].sort()]);
+  assert.deepEqual(store.ledger.totals(month(0)), { day: 8, month: 8 });
+  assert.deepEqual(store.ledger.totals(month(17)), { day: 0, month: 0 });
+  assert.deepEqual(store.ledger.totals(month(18)), { day: 1, month: 1 });
+  // They still block the next clearing. A cost that arrives late is still accepted, once.
+  await store.ledger.settle(late, 2);
+  store.stop.trip('OPERATOR');
+  assert.throws(() => operator.clear(3, ['OPERATOR'], note), /UNRESOLVED_CALLS/);
+  const raw = new DatabaseSync(path);
+  assert.throws(() => raw.exec('DELETE FROM reservation'), /RESERVATION_UNRESOLVED/);
+  raw.close();
+  operator.reconcile(lost, 4, 'Provider bill for January 2024');
+  // Once settled, the calls follow normal retention, but the event keeps what was changed.
+  await reserve(1, 31);
+  s = operator.status(month(31));
+  assert.equal(s.openCalls, 0);
+  assert.equal(store.ledger.totals(month(0)).month, 0);
+  const event = s.events.find(e => e.kind === 'reconciled');
+  assert.deepEqual([event.reservation, event.micros, event.reserved, event.reserved_at], [lost, 4, 5, month(0)]);
+  operator.close();
 });
 
 test('a gateway that stopped itself records every reason and stays stopped after a clearing', async () => {

@@ -23,7 +23,7 @@ const time = at => new Date(at).toISOString().slice(0, 19).replace('T', ' ') + '
 
 // Whole micro-dollars from text, so no rounding is possible.
 const micros = text => { const m = /^(\d{1,6})(?:\.(\d{1,6}))?$/.exec(text); return m && Number(m[1]) * 1_000_000 + Number((m[2] ?? '').padEnd(6, '0')); };
-const extra = e => e.kind === 'reconciled' ? ' (call ' + e.reservation + ', ' + dollars(e.micros) + ')'
+const extra = e => e.kind === 'reconciled' ? ' (call ' + e.reservation + ' of ' + new Date(e.reserved_at).toISOString().slice(0, 10) + ', ' + dollars(e.micros) + ' instead of the ' + dollars(e.reserved) + ' estimate)'
   : e.kind === 'cleared' && e.calls > 0 ? ' (accepted ' + e.calls + ' calls with unknown cost, charged at ' + dollars(e.micros) + ')' : '';
 
 function show(s) {
@@ -50,7 +50,7 @@ try {
   if (!path || !Object.hasOwn(valid, command) || !valid[command]) throw Error(usage);
   limits = openOperatorLimits(path);
   if (command === 'stop') { limits.stop(); console.log('Stopped. No new call will be permitted. Calls permitted earlier may still finish.\n'); }
-  if (command === 'reconcile') { limits.reconcile(rest[0], micros(rest[1]), rest[2]); console.log('Recorded. AI calls are still stopped.\n'); }
+  if (command === 'reconcile') { limits.reconcile(rest[0], micros(rest[1]), rest[2]); console.log('Recorded. AI calls are still stopped. This cost replaces the estimate, so a lower one frees budget after clearing. It must be the billed cost of this one call.\n'); }
   if (command === 'clear') {
     limits.clear(Number(rest[0]), rest[1].split(','), rest[2], accepting ? Number(rest[4]) : 0);
     console.log('Cleared. AI calls can be permitted again. A gateway that stopped itself stays stopped until it is restarted.\n');

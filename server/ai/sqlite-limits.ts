@@ -12,7 +12,7 @@ import { boundedInt } from './contract.ts';
 import type { QuotaStore } from './quota.ts';
 import type { StopReason, StopSwitch } from './stop.ts';
 
-const WINDOW_MS = 60_000, SCHEMA_VERSION = 4;
+const WINDOW_MS = 60_000, SCHEMA_VERSION = 5;
 
 export type SqliteLimitsConfig = Readonly<{ path: string; budget: BudgetLimits; quota: { userLimit: number; globalLimit: number; principalLimit: number } }>;
 
@@ -87,10 +87,12 @@ function openFile(path: string, create: boolean) {
           WHEN OLD.actual IS NOT NULL OR NEW.permitted < OLD.permitted OR NEW.id IS NOT OLD.id OR NEW.reserved_at IS NOT OLD.reserved_at OR NEW.month IS NOT OLD.month
             OR NEW.day IS NOT OLD.day OR NEW.principal IS NOT OLD.principal OR NEW.reserved IS NOT OLD.reserved
           BEGIN SELECT RAISE(ABORT, 'RESERVATION_FIXED'); END;
+        CREATE TRIGGER reservation_unresolved BEFORE DELETE ON reservation WHEN OLD.permitted = 1 AND OLD.actual IS NULL
+          BEGIN SELECT RAISE(ABORT, 'RESERVATION_UNRESOLVED'); END;
         CREATE TABLE request (at INTEGER NOT NULL, principal TEXT NOT NULL) STRICT;
         CREATE TABLE clock (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
         CREATE TABLE stop_event (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('stopped', 'cleared', 'reconciled')),
-          detail TEXT NOT NULL, calls INTEGER, micros INTEGER, reservation TEXT) STRICT;
+          detail TEXT NOT NULL, calls INTEGER, micros INTEGER, reservation TEXT, reserved INTEGER, reserved_at INTEGER) STRICT;
         CREATE TRIGGER stop_event_kept BEFORE DELETE ON stop_event BEGIN SELECT RAISE(ABORT, 'STOP_EVENT_FIXED'); END;
         CREATE TRIGGER stop_event_fixed BEFORE UPDATE ON stop_event BEGIN SELECT RAISE(ABORT, 'STOP_EVENT_FIXED'); END;
         PRAGMA user_version = ${SCHEMA_VERSION};`);
@@ -115,7 +117,7 @@ const charged = 'SELECT COALESCE(SUM(COALESCE(actual, reserved)), 0) AS value FR
 // Permitted without a recorded cost: still running, or lost. Charged at the full estimate.
 const unresolved = 'permitted = 1 AND actual IS NULL';
 
-export type StopEvent = Readonly<{ number: number; at: number; kind: string; detail: string; calls: number | null; micros: number | null; reservation: string | null }>;
+export type StopEvent = Readonly<{ number: number; at: number; kind: string; detail: string; calls: number | null; micros: number | null; reservation: string | null; reserved: number | null; reserved_at: number | null }>;
 
 const checkNote = (note: string) => {
   if (typeof note !== 'string' || note !== note.trim() || note.length < 10 || note.length > 300 || /[\p{C}\p{Zl}\p{Zp}]/u.test(note)) throw Error('INVALID_NOTE');
@@ -146,19 +148,20 @@ export function openOperatorLimits(path: string) {
           openCalls: openCalls(), openMicros: openMicros(),
           oldestOpen: db.prepare(`SELECT id, reserved_at, reserved FROM reservation WHERE ${unresolved} ORDER BY reserved_at, id LIMIT 20`).all()
             .map(r => ({ call: String(r.id), at: Number(r.reserved_at), micros: Number(r.reserved) })),
-          events: db.prepare('SELECT id AS number, at, kind, detail, calls, micros, reservation FROM stop_event ORDER BY id DESC LIMIT 20').all() as unknown as StopEvent[]
+          events: db.prepare('SELECT id AS number, at, kind, detail, calls, micros, reservation, reserved, reserved_at FROM stop_event ORDER BY id DESC LIMIT 20').all() as unknown as StopEvent[]
         };
       } finally { db.exec('COMMIT'); }
     },
     stop: () => trip('OPERATOR'),
     // Records the cost of one lost call from the provider's bill. Only while stopped, so that it cannot
-    // free budget for running gateways. A different cost that still arrives later stops them again.
+    // free budget for running gateways. The cost is the person's word, and a lower one frees budget after
+    // clearing, so the event keeps the estimate it replaced. A different cost that still arrives later stops them again.
     reconcile(call: string, micros: number, note: string) {
       boundedInt(micros, 0, MAX_MICROS); checkNote(note);
       transaction(() => {
         requireStopped();
         if (Number(db.prepare(`UPDATE reservation SET actual = ? WHERE id = ? AND ${unresolved}`).run(micros, call).changes) !== 1) throw Error('CALL_NOT_OPEN');
-        db.prepare("INSERT INTO stop_event (at, kind, detail, micros, reservation) VALUES (?, 'reconciled', ?, ?, ?)").run(Date.now(), note, micros, call);
+        db.prepare("INSERT INTO stop_event (at, kind, detail, micros, reservation, reserved, reserved_at) SELECT ?, 'reconciled', ?, actual, id, reserved, reserved_at FROM reservation WHERE id = ?").run(Date.now(), note, call);
       });
     },
     // The person repeats the newest number and names every reason, because a number alone does not show
@@ -196,7 +199,8 @@ export function openSqliteLimits({ path, budget, quota }: SqliteLimitsConfig) {
         if (latest !== null && now.day < latest) return null;
         if (latest !== now.day) {
           writeClock('day', now.day);
-          db.prepare('DELETE FROM reservation WHERE month NOT IN (SELECT month FROM (SELECT month FROM reservation UNION SELECT ?) ORDER BY month DESC LIMIT ?)').run(now.month, KEPT_MONTHS);
+          // A call with an unknown cost is kept for as long as it takes to settle or reconcile it.
+          db.prepare(`DELETE FROM reservation WHERE NOT (${unresolved}) AND month NOT IN (SELECT month FROM (SELECT month FROM reservation UNION SELECT ?) ORDER BY month DESC LIMIT ?)`).run(now.month, KEPT_MONTHS);
         }
         if (number(charged + 'month = ?', now.month) + micros > budget.monthlyMicros
           || number(charged + 'month = ? AND day = ?', now.month, now.day) + micros > budget.dailyMicros
