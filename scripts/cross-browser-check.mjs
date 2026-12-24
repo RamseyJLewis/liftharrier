@@ -155,7 +155,8 @@ try {
     assert.deepEqual(served.splice(0).filter(path => !allowed.has(path.slice(1))), [], page + ' server log');
     if (!requests) return;
     await pause(1000); // A late request still counts.
-    const seen = requests.splice(0);
+    // Firefox also lists data: addresses, which hold their own content and reach no server.
+    const seen = requests.splice(0).filter(name => !name.startsWith('data:'));
     assert.ok(seen.some(own), page + ': the request log is empty');
     assert.deepEqual(seen.filter(name => !own(name) && !name.startsWith('blob:' + url)), [], page + ' request log');
   };
