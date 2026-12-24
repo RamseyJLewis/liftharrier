@@ -97,4 +97,4 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 
 **Decision.** Ramsey chose on 2026-12-24 to reserve all rights for the version from December 2026 onward. The original scripts keep the MIT terms named in their README.
 
-**Consequence.** Others have no permission to reuse the new code, although they can read it here. Ramsey can still choose an open-source license later. Draft branches named MIT until this change, so copies taken before it may stay under those terms.
+**Consequence.** The new version comes with no open-source license. GitHub users can still view and fork the public repository under GitHub's terms, so this does not stop copies on GitHub. It takes back no permission given earlier: draft branches named MIT until this change, and copies taken before it may stay under those terms. Third-party packages keep their own licenses and notices. Ramsey can still choose an open-source license later.

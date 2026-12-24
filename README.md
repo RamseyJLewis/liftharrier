@@ -84,4 +84,6 @@ Drafts use the schema `harrier-ideate-draft/6`.
 
 All rights reserved for the version from December 2026 onward. The original scripts were published with a README that says MIT, and keep those terms.
 
+This takes back no permission given earlier, including for copies of drafts that named MIT. GitHub's terms let its users view and fork this public repository. Third-party packages keep their own licenses.
+
 Built by [Ramsey Lewis](https://ramseyjlewis.com).
