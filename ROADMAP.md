@@ -92,3 +92,8 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] Set 2 is frozen, with its hidden labels and scoring rules, before any score exists. Set 1 was withdrawn unseen.
 - [x] The release check needs a finished review and every template accepted.
 - [ ] A practitioner who will not score the set judges the 33 signs. Any change becomes frozen set 3.
+
+## Sprint 17: private beta preparation
+- [x] Main journeys of the preview and the scoring page run in Firefox and Safari in CI.
+- [x] [Readiness page with a moderator checklist](docs/PRIVATE-BETA.md) and separate [tester tasks](docs/BETA-TESTER-TASKS.md), checked against the code.
+- [ ] The open gates on that page. They need people and Ramsey's decisions.
