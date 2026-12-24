@@ -15,11 +15,13 @@ It does not read a page, check evidence, predict a result or save work between v
 | Drafts say they come from templates and are not evidence | Engineering check done | On the page, on every idea and in both exports. Tested in CI |
 | The package holds only the page | Engineering check done | A fixed list of files with SHA-256 checksums. No server, scoring or old script files |
 | Automated keyboard, 320 px and accessibility checks | Done in Chrome | CI runs them on every change. They find only some problems |
-| Automated Firefox and Safari checks | Done when CI passes on the exact commit | Main journeys at 600 px and wider. In Safari, choosing a real file on the scoring page is not covered |
+| Automated Firefox and Safari checks | Done when CI passes on the exact commit | Main journeys at 600 px and wider |
+| No unintended requests from the package | Done in Chrome and Firefox when CI passes on the exact commit | The served files match the package checksums. The browser's own request log shows only those files, and shows a deliberate outside request. Safari has no such log here, so there CI sees only the page's resource list and its server's log. This is observation of the tested steps, not network isolation |
+| Safari opens a real saved file | Open | A person, in Safari on a Mac, on the final version: open the scoring page, score one idea with made-up scores, choose "Save progress file", reload, and choose that file under "Continue from a progress file". Expect "Progress file opened." and the same scores. CI passes the contents in memory instead |
 | Scoring set | Frozen as set 2 | [Product evaluation](PRODUCT-EVALUATION.md) |
 | Approval to send the set to practitioners | Open | ChatGPT's review, then Ramsey |
 | One practitioner judges the 33 signs | Open | Ramsey, or somebody Ramsey names |
-| Two other practitioners score the ideas | Open | Ramsey names them. The release criterion is in [Product evaluation](PRODUCT-EVALUATION.md) |
+| Two other practitioners score the ideas | Open | Ramsey names them. The set must then pass the release check in [Product evaluation](PRODUCT-EVALUATION.md): a finished review, and every template accepted. A rejected or revised idea leaves the beta, or is rewritten and reviewed again |
 | Screen reader check by a person | Open | VoiceOver or NVDA, on the final version |
 | Phone and 400% zoom check by a person | Open | On the final version |
 | Private deployment | Open | Ramsey approves the exact commit and the place |
@@ -29,21 +31,26 @@ Each gate closes on its own. Passing one does not imply another.
 
 **Not needed for this beta:** sign-in, a hosted server, a real AI provider, a shared limits store and the agent skill. Each needs its own approval. The provider gates are in [AI architecture](AI-ARCHITECTURE.md#enabling-a-provider-later).
 
-## Tester script
+## Usability session
 
-Use invented situations only. Enter nothing from an employer or a client.
+Give the tester only the [tester tasks](BETA-TESTER-TASKS.md). They do not say what should happen. **Do not show testers this page.**
 
-1. **First look.** Open the page and read the top. In your own words, where do the ideas come from? What does the page not do?
-2. **Draft.** Choose "SaaS landing page", "Lead completion rate", "Unclear primary call to action" and "No evidence yet". Choose "Preview synthetic input", tick the approval and choose "Generate draft hypotheses". Expect three ideas, starting with "Clarify the primary CTA".
-3. **Explain one.** Pick an idea. What would you change on the page, what would you measure, and what could go wrong? What would make you doubt its reason?
-4. **Change the evidence.** Choose "Analytics evidence". Expect the ideas to disappear until you preview and approve again. The next step then asks you to check the cause with qualitative review.
-5. **Rule something out.** Choose "Content page", "Lead completion rate" and "High interaction effort". Under "What is on the page?", say that the form is missing. Preview, approve and generate. Expect one idea, "Simplify the first step", and a note that 2 templates were left out.
-6. **Export.** Save the review packet. Would you send it to a colleague? What would you delete or add first?
+Keep this apart from scoring. A usability session asks whether people understand the page. The practitioners who judge the signs or score the ideas follow the [product evaluation](PRODUCT-EVALUATION.md) instead, and do not take part in a session before they finish. Never count a tester's opinion as a score.
 
-Ask each tester:
-- Which idea would you really test, and which would you throw away? Why?
-- Which statement did you trust least?
-- What did you expect to find that was missing?
+### Moderator checklist
+
+Do this yourself before each session, on the version that the tester will use. If a result differs, stop and report it.
+
+| Task | Expected result |
+|---|---|
+| 2 | Three ideas, starting with "Clarify the primary CTA" |
+| 4 | The ideas disappear until you preview and approve again. The next step then asks to check the cause with qualitative review |
+| 5 | One idea, "Simplify the first step", and a note that 2 templates were left out |
+| 6 | The packet says UNREVIEWED and holds the same ideas as the page |
+
+During the session, do not explain, confirm or correct. Write down what the tester says and does before you answer a question. Listen for these points, and do not suggest them:
+- Task 1: the ideas come from written templates, not from AI, and the page does not read a site or predict a result.
+- Task 3: the tester can name one change, one measure, one risk and one sign that the reason is wrong.
 
 With a handful of testers, the answers show problems. They do not prove demand or quality.
 

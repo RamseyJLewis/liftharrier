@@ -75,7 +75,7 @@ Drafts use the schema `harrier-ideate-draft/6`.
 ## Documentation
 
 - [Roadmap](ROADMAP.md) and [decisions](docs/DECISIONS.md)
-- [Private beta readiness](docs/PRIVATE-BETA.md): open gates and a tester script
+- [Private beta readiness](docs/PRIVATE-BETA.md): open gates and a moderator checklist, with separate [tester tasks](docs/BETA-TESTER-TASKS.md)
 - [Product evaluation](docs/PRODUCT-EVALUATION.md): scoring page, rubric and release criterion
 - [AI architecture](docs/AI-ARCHITECTURE.md): gateway, cost controls and what a provider would need
 - [Agent skill](docs/AGENT-SKILL.md): optional package, with Agensi as a possible channel after the MVP

@@ -95,5 +95,5 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 
 ## Sprint 17: private beta preparation
 - [x] Main journeys of the preview and the scoring page run in Firefox and Safari in CI.
-- [x] [Readiness page and tester script](docs/PRIVATE-BETA.md), checked against the code.
+- [x] [Readiness page with a moderator checklist](docs/PRIVATE-BETA.md) and separate [tester tasks](docs/BETA-TESTER-TASKS.md), checked against the code.
 - [ ] The open gates on that page. They need people and Ramsey's decisions.

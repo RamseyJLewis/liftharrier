@@ -6,13 +6,13 @@ import { TEMPLATES } from '../demo/templates.mjs';
 import { FROZEN } from '../evaluation/frozen.mjs';
 
 const read = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
-const guide = await read('docs/PRIVATE-BETA.md'), page = await read('demo/index.html');
+const guide = await read('docs/PRIVATE-BETA.md'), tasks = await read('docs/BETA-TESTER-TASKS.md'), page = await read('demo/index.html');
 const draft = brief => localDraft(approveBrief(previewBrief(brief), true));
 
-test('the tester script names real choices and gives the results that testers will see', () => {
-  for (const label of ['SaaS landing page', 'Lead completion rate', 'Unclear primary call to action', 'No evidence yet', 'Preview synthetic input', 'Generate draft hypotheses', 'Analytics evidence', 'Content page', 'High interaction effort', 'What is on the page?']) {
+test('the tester tasks name real choices, and the moderator checklist gives the real results', () => {
+  for (const label of ['SaaS landing page', 'Lead completion rate', 'Unclear primary call to action', 'No evidence yet', 'Analytics evidence', 'Content page', 'High interaction effort', 'What is on the page?']) {
     assert.ok(page.includes('>' + label + '<'), 'Not on the page: ' + label);
-    assert.ok(guide.includes('"' + label + '"'), 'Not in the guide: ' + label);
+    assert.ok(tasks.includes('"' + label + '"'), 'Not in the tasks: ' + label);
   }
   const brief = { context: 'saas', goal: 'lead', friction: 'clarity', evidence: 'none' }, first = draft(brief);
   assert.equal(first.ideas.length, 3);
@@ -22,10 +22,18 @@ test('the tester script names real choices and gives the results that testers wi
   const ruled = draft({ context: 'content', goal: 'lead', friction: 'effort', evidence: 'none', elements: { form: 'absent' } });
   assert.match(describeElement('form'), /form/i);
   assert.deepEqual(ruled.ideas.map(i => i.title), ['Simplify the first step']);
-  assert.ok(guide.includes('one idea, "Simplify the first step"') && guide.includes(countRuledOut(ruled.brief) + ' templates were left out'));
+  assert.ok(guide.includes('One idea, "Simplify the first step"') && guide.includes(countRuledOut(ruled.brief) + ' templates were left out'));
 });
 
-test('the readiness page matches the code', () => {
+test('the tester tasks do not give away the answers', () => {
+  for (const idea of Object.values(TEMPLATES).flat()) assert.ok(!tasks.includes(idea.title), idea.title);
+  assert.doesNotMatch(tasks, /expect(?:ed)? (?:the|a|one|two|three|\d)|template|\bAI\b|left out|disappear|qualitative|unreviewed|predict|PRIVATE-BETA/i);
+});
+
+test('the readiness page matches the code', async () => {
+  const scoring = await read('evaluation/review-page.html'), scoringCode = await read('evaluation/review-app.js');
+  for (const label of ['Save progress file', 'Continue from a progress file']) assert.ok(scoring.includes('>' + label + '<') && guide.includes('"' + label + '"'), label);
+  assert.ok(scoringCode.includes("'Progress file opened.'") && guide.includes('"Progress file opened."'));
   assert.ok(guide.includes(Object.values(TEMPLATES).flat().length + ' written templates'));
   assert.ok(guide.includes('Frozen as set ' + FROZEN.at(-1).number));
 });

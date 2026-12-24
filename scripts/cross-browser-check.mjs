@@ -4,6 +4,7 @@
 // script locally. CI covers Chrome more deeply in browser-check.mjs. Scores here are synthetic.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -32,7 +33,7 @@ const tmp = await mkdtemp(join(tmpdir(), `lift-${browser}-`));
 const preview = join(tmp, 'preview'), ownDownloads = join(tmp, 'downloads');
 // Safari always saves to the user's Downloads folder, so only run it on a fresh CI machine.
 const downloads = browser === 'safari' ? join(homedir(), 'Downloads') : ownDownloads;
-let server, driver, session, base;
+let server, driver, session, base, socket;
 async function command(method, path, body) {
   const response = await fetch(base + path, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(60_000) });
   const { value } = await response.json();
@@ -43,11 +44,11 @@ async function command(method, path, body) {
 // Traffic other than the loopback pages goes to a closed port. This is not network isolation.
 const OPTIONS = {
   safari: {},
-  chrome: { 'goog:chromeOptions': {
+  chrome: { webSocketUrl: true, 'goog:chromeOptions': {
     args: ['--headless=new', '--no-first-run', '--disable-background-networking', '--proxy-server=http://127.0.0.1:9', '--proxy-bypass-list=127.0.0.1', '--user-data-dir=' + join(tmp, 'profile')],
     prefs: { 'download.default_directory': downloads, 'download.prompt_for_download': false }, ...(process.env.CHROME_BIN && { binary: process.env.CHROME_BIN })
   } },
-  firefox: { 'moz:firefoxOptions': { args: ['-headless'], prefs: {
+  firefox: { webSocketUrl: true, 'moz:firefoxOptions': { args: ['-headless'], prefs: {
     'browser.download.folderList': 2, 'browser.download.dir': downloads, 'browser.helperApps.neverAsk.saveToDisk': 'application/json,text/markdown,text/csv',
     'network.proxy.type': 1, 'network.proxy.http': '127.0.0.1', 'network.proxy.http_port': 9, 'network.proxy.ssl': '127.0.0.1', 'network.proxy.ssl_port': 9, 'network.proxy.no_proxies_on': '127.0.0.1'
   } } }
@@ -59,17 +60,48 @@ const DRIVERS = {
   chrome: port => [process.env.CHROMEDRIVER_BIN || inFolder(process.env.CHROMEWEBDRIVER, 'chromedriver'), ['--port=' + port, '--allowed-ips=127.0.0.1']]
 };
 
+// The browser's own record of every request from its pages, also blocked and failed ones, over
+// WebDriver BiDi. The list grows as requests happen. Safari's driver does not offer this.
+async function requestLog(address) {
+  const requests = [];
+  socket = new WebSocket(address);
+  await once(socket, 'open');
+  const subscribed = new Promise((resolve, reject) => {
+    socket.addEventListener('message', ({ data }) => {
+      const message = JSON.parse(data);
+      if (message.method === 'network.beforeRequestSent') requests.push(message.params.request.url);
+      if (message.id === 1) message.type === 'error' ? reject(Error('Request log: ' + message.message)) : resolve();
+    });
+    socket.addEventListener('close', () => reject(Error('Request log closed')));
+  });
+  socket.send(JSON.stringify({ id: 1, method: 'session.subscribe', params: { events: ['network.beforeRequestSent'] } }));
+  await subscribed;
+  return requests;
+}
+
 try {
   await buildPreview(preview); await mkdir(ownDownloads);
   const pages = new Map([['review.html', await reviewPage(buildCorpus('core'))]]);
   for (const name of await readdir(preview)) if (name !== 'preview-manifest.json') pages.set(name, await readFile(join(preview, name)));
+  // Loads one picture from outside, to prove that the request log would show it.
+  pages.set('control.html', '<!doctype html><title>Control</title><img src="http://outside.invalid/control.png" alt="">');
+  const served = [];
   server = createServer((request, response) => {
+    served.push(request.url);
     const name = request.url === '/' ? 'index.html' : request.url.slice(1);
     if (!pages.has(name)) return response.writeHead(404).end();
     response.writeHead(200, { 'Content-Type': MIME[extname(name)], 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }).end(pages.get(name));
   }).listen(0, '127.0.0.1');
   await once(server, 'listening');
   const url = `http://127.0.0.1:${server.address().port}/`;
+
+  // The bytes sent to the browser are the package's bytes, and the package holds nothing else.
+  const { files } = JSON.parse(await readFile(join(preview, 'preview-manifest.json'), 'utf8'));
+  assert.deepEqual((await readdir(preview)).sort(), [...files.map(f => f.name), 'preview-manifest.json'].sort());
+  for (const { name, sha256 } of files) {
+    const bytes = Buffer.from(await (await fetch(url + name)).arrayBuffer());
+    assert.equal(createHash('sha256').update(bytes).digest('hex'), sha256, 'Served file differs from the package: ' + name);
+  }
 
   const port = await freePort();
   base = 'http://127.0.0.1:' + port;
@@ -83,6 +115,7 @@ try {
   }
   const created = await command('POST', '/session', { capabilities: { alwaysMatch: { browserName: browser, ...OPTIONS[browser] } } });
   session = '/session/' + created.sessionId;
+  const requests = browser === 'safari' ? null : await requestLog(created.capabilities.webSocketUrl);
 
   const run = (script, ...args) => command('POST', session + '/execute/sync', { script, args });
   const element = async selector => Object.values(await command('POST', session + '/element', { using: 'css selector', value: selector }))[0];
@@ -114,9 +147,17 @@ try {
     await capture(name + '-narrow');
     await command('POST', session + '/window/rect', { width: 1280, height: 900 });
   };
-  const ownRequestsOnly = async () => {
+  // Checks everything requested since the last call against the only addresses that a page may use.
+  const ownRequestsOnly = async (page, allowed) => {
+    const own = name => allowed.has(name.slice(url.length)) && name.startsWith(url);
     const names = await run('return performance.getEntriesByType("resource").map(entry => entry.name)');
-    assert.ok(names.every(name => name.startsWith(url) || name.startsWith('blob:' + url)), JSON.stringify(names));
+    assert.deepEqual(names.filter(name => !own(name) && !name.startsWith('blob:' + url)), [], page + ' resource timing');
+    assert.deepEqual(served.splice(0).filter(path => !allowed.has(path.slice(1))), [], page + ' server log');
+    if (!requests) return;
+    await pause(1000); // A late request still counts.
+    const seen = requests.splice(0);
+    assert.ok(seen.some(own), page + ': the request log is empty');
+    assert.deepEqual(seen.filter(name => !own(name) && !name.startsWith('blob:' + url)), [], page + ' request log');
   };
 
   // The preview: brief, approval, drafts and both exports.
@@ -138,9 +179,10 @@ try {
   assert.match(await text('#status'), /no AI call/);
   assert.equal(JSON.parse(await download('#export', 'liftharrier-draft.json')).mode, 'offline-template');
   assert.match(await download('#exportReview', 'liftharrier-review.md'), /UNREVIEWED/);
-  await capture('preview'); await narrow('preview'); await ownRequestsOnly();
+  await capture('preview'); await narrow('preview');
   await choose('#goal', 'lead');
   assert.equal(await count('#ideas article'), 0); assert.equal(await disabled('#export'), true);
+  await ownRequestsOnly('Preview', new Set(['', ...files.map(f => f.name)]));
 
   // The scoring page: score one idea, save it, start again and continue from the file.
   const keys = RUBRIC.map(r => r.key), checked = () => count('#scores input:checked');
@@ -162,9 +204,16 @@ try {
   assert.equal(await text('#position'), 'Idea 2 of 39');
   await click('#previous');
   assert.equal(await checked(), keys.length);
-  await ownRequestsOnly();
-  console.log(`${browser} ${created.capabilities.browserVersion}: drafts, both exports, scoring, saving, continuing and narrow layout passed.${browser === 'safari' ? ' Not checked: choosing a real file.' : ''}`);
+  // This page has no icon, so a browser may ask its server for the usual one.
+  await ownRequestsOnly('Scoring page', new Set(['review.html', 'favicon.ico']));
+
+  if (requests) {
+    await command('POST', session + '/url', { url: url + 'control.html' });
+    await until(async () => requests.includes('http://outside.invalid/control.png'), 'The request log missed an outside request');
+  }
+  console.log(`${browser} ${created.capabilities.browserVersion}: drafts, both exports, scoring, saving, continuing and narrow layout passed.${browser === 'safari' ? ' Not checked: choosing a real file, and the browser\'s own request log.' : ' The request log held only own files, and showed the outside control request.'}`);
 } finally {
+  socket?.close();
   if (session) await command('DELETE', session).catch(() => {});
   driver?.kill();
   server?.close();

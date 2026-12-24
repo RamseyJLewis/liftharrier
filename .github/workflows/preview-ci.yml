@@ -33,7 +33,9 @@ jobs:
         run: BROWSER_EVIDENCE_DIR=browser-evidence node scripts/browser-check.mjs
       - name: Real-browser check of the offline review page
         run: BROWSER_EVIDENCE_DIR=browser-evidence-review node scripts/browser-check-review.mjs
-      - name: Main journeys in Firefox (preinstalled)
+      - name: Main journeys and request log in Chrome
+        run: node scripts/cross-browser-check.mjs chrome
+      - name: Main journeys and request log in Firefox (preinstalled)
         run: BROWSER_EVIDENCE_DIR=browser-evidence-firefox node scripts/cross-browser-check.mjs firefox
       - name: Retain review page evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
