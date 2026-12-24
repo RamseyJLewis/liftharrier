@@ -105,3 +105,10 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 **Decision.** Freeze set 1 now, by digest, with a test. A practitioner's comments lead to set 2 instead of silent edits. Set the agreement limits now, before any score exists.
 
 **Consequence.** Everyone can name exactly what they reviewed. A useful comment costs a new set. Freezing approves neither the ideas nor sending them out.
+
+## LH-018: Freeze the hidden labels and rules, and require acceptance
+**Context.** Review found two gaps. The digest of set 1 did not cover the split, the controls' flaws or the scoring rules, so changing them after scoring could change the result unnoticed. The release criterion also passed when reviewers agreed to reject every idea.
+
+**Decision.** Put the labels, the guide, the reviewer orders and a versioned scoring policy into the digest, and all but the orders into every row ID. Withdraw set 1 and freeze set 2 with the same ideas. Add a release check that reports a finished review and accepted quality separately. Every template that ships must be accepted, and a rejected or revised one has to leave the set or be rewritten and reviewed in a new set.
+
+**Consequence.** One weak template blocks the release until it is removed or rewritten. Any such change means a new review of the whole set, because old scores do not carry over. That is slow, but no result can come from rules that were changed afterwards. The check still cannot tell whether reserve results influenced wording, and it approves nothing.

@@ -1,8 +1,17 @@
 # LiftHarrier evaluation
-Status: synthetic development tool, not release approval. Set 1 is frozen. No person has judged or scored it yet.
+Status: synthetic development tool, not release approval. Set 2 is frozen. No person has judged or scored it yet.
 
-## Frozen set 1
-The set was frozen on 2026-12-24, before anyone judged or scored it. `evaluation/frozen.mjs` holds its digests, and a test fails when an idea, a sign, the rubric or the measurement plan changes without a new entry. `build` and `summarize` say whether a set is frozen. Never send out one that is not.
+## Frozen set 2
+The set was frozen on 2026-12-24, before anyone judged or scored it. `evaluation/frozen.mjs` holds its digests. A test fails when any of these change without a new entry:
+- an idea, its sign, the rubric, the written guide or the measurement plan,
+- a label that reviewers never see: which template a row belongs to, its split, whether it is a control and which flaw it has,
+- the scoring policy in `evaluation/policy.mjs`: how scores become decisions, the agreement and control limits, and what a release requires, or
+- the order that each reviewer gets.
+
+Every row ID depends on all of these except the order. A finished sheet is therefore rejected if a label or a rule is changed after scoring. The digest does not cover the look of the review page or the program code, so a change to the code that reads or judges scores still needs review.
+
+Set 1 was withdrawn before anyone saw it, because its digest left out the hidden labels and the policy. The ideas are the same.
+ `build` and `summarize` say whether a set is frozen. Never send out one that is not.
 
 Freezing says what people look at. It does not say that the ideas are good, and it does not approve sending them to anyone. Ramsey and the independent reviewer approve that separately.
 
@@ -13,13 +22,15 @@ Freezing says what people look at. It does not say that the ideas are good, and 
    - Who is in the denominator, how are missing survey answers analyzed, and what time limit applies to people who never submit a form?
 
    This person should not score the set later, because they will have influenced it.
-2. If their comments change anything, that becomes frozen set 2, and set 1 is not scored. Row IDs reject sheets from another set.
+2. If their comments change anything, that becomes frozen set 3, and set 2 is not scored. Row IDs reject sheets from another set.
 3. Two other practitioners score the newest frozen set.
 
 ## Run a review
 1. `node scripts/evaluation.mjs build core review-1` writes `review-R1.html` and `review-R2.html`, plus a numbered worksheet and `GUIDE.md` for anyone who prefers a spreadsheet. Add a number from 2 to 10 for more reviewers. `core` has 39 ideas: each of the 33 templates once, plus 6 controls. `full` has 87: all 81 ideas plus 6 controls.
 2. Send each of at least two experiment practitioners the page with their own number. They open it in a browser, score alone, and send back the finished CSV. Spreadsheet users save as comma-separated CSV.
 3. `node scripts/evaluation.mjs summarize core R1=first.csv R2=second.csv` checks both sheets and prints the summary. Use reviewer numbers, not names.
+4. If a row says `discuss`, the reviewers talk about it. Each keeps the first sheet and saves a second one, changing only the scores of discussed rows and writing the reason in the note.
+5. `node scripts/evaluation.mjs release core R1=first.csv R2=second.csv` checks the criterion below. Add `R1-final=…` and `R2-final=…` for second sheets.
 
 The build is deterministic. A sheet made from older templates or with edited idea text is rejected.
 
@@ -37,14 +48,21 @@ CSV files are written so that a note cannot run as a spreadsheet formula. A cell
 - **No overall score.** The summary never says that an idea will work or that a release is approved.
 
 ## Release criterion
-Results count toward a release only when all of these hold:
+Finishing a review and passing it are different things. Two reviewers who reject every idea have finished the review, and nothing may ship. The `release` command reports both, and ends with an error unless both are met.
+
+**1. The review is complete** (`reviewComplete`) when all of these hold:
+- The set is frozen.
 - At least two independent reviewers completed the same set. One reviewer gives no agreement evidence.
 - Each reviewer passed the control check. Anyone marked `recalibrate` reviews the guide and scores again.
 - Every dimension shows `enough` agreement: a linear-weighted kappa of at least 0.6, or at least 90% exact agreement. For a `low` dimension, the reviewers discuss what the scores mean, the guide is improved, and other ideas are scored again.
-- Every `discuss` result was resolved and the reason was recorded.
+- Every `discuss` result was resolved and the reason was recorded. Agreement and controls still use the first scores, and no other score may change.
+
+**2. The quality is met** (`qualityMet`) when the review is complete and every template in the set is accepted, which means that every reviewer gave every score a 2. A `reject` or `revise` template cannot ship. Remove it or rewrite it in `demo/templates.mjs`, freeze the changed set as the next number, and have that set reviewed. Results do not carry over, because old sheets no longer match.
+
+**3. A person confirms** what code cannot see:
 - Reserve results were not used to tune wording. If they were, new reserve ideas were scored.
 
-Meeting this shows that people reviewed these ideas. It does not show uplift or model quality.
+Meeting all three shows that reviewers accepted these ideas. It does not show uplift or model quality, and it does not approve a release. In `core`, each template is judged in one use, so its other page types and goals stay unjudged unless `full` is scored.
 
 ## Limits
 - Templates are divided into `calibration` and `reserve` before scoring. Tune wording only with calibration results. Once reserve results influence wording, new reserve ideas are needed.
