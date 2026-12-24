@@ -1,126 +1,89 @@
-# liftlab.Ideate-a.i-test-generation
+# LiftHarrier
 
-AI-powered DOM scanner that analyzes any webpage and generates prioritized A/B test hypotheses using GPT-4o, with native hooks for Adobe Analytics, AEM, and Adobe Target.
+![LiftHarrier product mark](demo/product-mark.png)
 
----
+**Better experiments start with better hypotheses.**
 
-## What It Does
+LiftHarrier is an experiment ideation and review tool for CRO, personalization and product teams. It turns a structured brief into testable proposals with a control, variant, rationale, measurement plan and guardrails.
 
-Inject `ab-test-scanner.js` into any page via the browser console and a floating panel appears. It scans the live DOM — headlines, CTAs, forms, price elements, badges, and page structure — then sends that snapshot to GPT-4o and returns 6 structured A/B test ideas in seconds.
+Part of **Harrier CX** — independent tools for digital experience teams.
 
-Each idea includes:
-- Hypothesis in the **"If we... then... because..."** format
-- Control vs. Variant description
-- Primary metric + secondary metrics
-- Implementation effort rating (low / medium / high)
-- Adobe-specific notes when Adobe stack is detected
+## Current state
 
----
+This is a development preview. It writes **template-based drafts** from a short synthetic brief. No page is read, no AI model is called and nothing is deployed. Hypotheses are proposals, not evidence of lift or predicted winners.
 
-## Adobe Stack Detection
+| Part | Status |
+|---|---|
+| Hypothesis drafts, JSON export and Markdown review packet | Works locally in the browser |
+| Offline scoring page for experiment practitioners | Works locally. Nobody has scored the ideas yet |
+| AI gateway with budgets, limits and an emergency stop | Tested with mocks. Paid providers are rejected in code |
+| Skill for coding agents | Draft. Not installed or published |
+| Sign-in, hosting and live page analysis | Not built |
 
-The scanner automatically detects and extracts data from Adobe tools if they are present on the page:
+### Legacy prototype
+The original browser-console scripts (`ab-test-scanner*`, formerly LiftLab.Ideate) collect page information and call OpenAI directly. They remain for history only. **Do not inject them into real pages, enter API keys or transmit client information.** The preview does not use them.
 
-| Tool | Detection Method |
-|------|-----------------|
-| Adobe Analytics | `window.s`, `window.s_gi`, `window.digitalData` — eVars, props, events, pageName |
-| Adobe Launch | `window._satellite` |
-| Adobe Target | `window.adobe.target`, mbox DOM elements |
-| AEM Components | `data-cq-component`, `data-component`, `.cmp-*` class pattern |
-| AEM Data Layer | `window.adobeDataLayer` — Core Components standard |
+## Tech stack
 
-When detected, this data is injected into the prompt so GPT-4o can write test ideas that reference your actual analytics variables and AEM component structure.
+- **App:** HTML, CSS and native JavaScript modules. No framework and no runtime packages.
+- **Server scaffold, not deployed:** TypeScript run directly by Node.js, with a mock service, a provider-neutral AI gateway and optional limits in Node's built-in SQLite.
+- **Quality checks:** Node.js test runner, TypeScript compiler, Chrome with ChromeDriver, axe-core and GitHub Actions.
+- **Legacy prototype:** browser JavaScript, DOM inspection and a direct OpenAI API integration. Not approved for use.
 
----
+## Run it locally
 
-## Usage
+Use Node.js 24 (22.18 or later also works). The preview needs no account, key or network connection.
 
-**1. Add your OpenAI API key**
-
-Open `ab-test-scanner.js` and replace the placeholder:
-
-```js
-const PRESET_KEY = "REPLACE WITH API KEY";
+```sh
+node scripts/build-preview.mjs
+python3 -m http.server 8000 --bind 127.0.0.1 --directory dist-preview
 ```
 
-**2. Inject into any page**
+Open `http://127.0.0.1:8000/`. Serve only `dist-preview`, never the repository root, because the root holds the legacy scripts.
 
-Open DevTools on the page you want to analyze, paste the entire contents of `ab-test-scanner.js` into the console, and press Enter.
+Choose a brief, preview exactly what it contains, approve it, then generate up to three drafts. Any change to the brief clears the approval and the drafts.
 
-**3. Scan**
+### Checks
 
-- Select a **Page Context** (auto, rental, ecommerce, saas, content, homepage)
-- Click **⚡ Scan & Generate Ideas**
-- Results appear in the panel with copy-to-clipboard per idea
-
-The panel is draggable and resizable. Minimize it with `—` or close with `✕`. To re-show after closing:
-
-```js
-document.getElementById('__abt_scanner_root').style.display = 'flex'
+```sh
+npm ci --ignore-scripts   # locked development tools only
+npm test
+npm run typecheck
+npm run test:browser      # needs Chrome and a matching ChromeDriver
 ```
 
----
+## How a hypothesis is built
 
-## Page Context Options
+A template, or later a model, writes only a **proposal**: title, variant, rationale, a sign that would support the rationale, effort, prerequisite and guardrail. Trusted code adds the hypothesis sentence, metrics, order, evidence status and next step, so proposal text cannot change them.
 
-| Context | Focus |
-|---------|-------|
-| `auto` | GPT-4o infers page type from DOM |
-| `rental` | Vehicle rental / fleet listing — booking conversion |
-| `ecommerce` | Product / listing pages — purchase conversion |
-| `saas` | B2B / SaaS landing pages — lead gen, sign-up |
-| `content` | Editorial pages — engagement, scroll depth |
-| `homepage` | Homepages — user routing, first-impression clarity |
+- **Order** reflects estimated effort only, never predicted impact.
+- **Evidence you already have** and **what is on the page** are your own statements. LiftHarrier does not check them. Ideas that need something you mark as missing are left out.
+- **Measurement plans** are proposed and unverified. Define events, attribution window, assigned population, guardrails and decisions before launch.
+- **Check the reason** names something to compare in both arms, and where it should move. Each one is a proposal that needs an event or a survey you may not have. A move in that direction fits the reason but does not prove it, and no clear move does not disprove it.
+- **Text checks** reject known bad patterns and miss most others: 28 of 30 new bad examples got through. They do not prove that text is true, fair or useful, so a person must check it. They also reject some harmless text, such as an idea to remove a countdown timer.
 
----
+Drafts use the schema `harrier-ideate-draft/6`.
 
-## Output Format
+## Limitations
 
-Each idea is returned as structured JSON and rendered as a card in the panel. Use the **copy** button on any card to copy the full JSON to clipboard.
+- No practitioner has scored the ideas, so their quality is unproven.
+- The mock service is a request boundary, not a running server. It has no real sign-in.
+- Approval in the preview is a local step, not a production consent system.
+- Automatic accessibility checks pass, but nobody has tested with a screen reader. Browser checks cover Chrome only.
+- The scoring page is held back from reviewers until its own review is complete.
 
-```json
-{
-  "id": 1,
-  "title": "CTA Button Copy Test",
-  "priority": "high",
-  "type": "copy",
-  "element": ".btn-reserve, button[data-action='book']",
-  "hypothesis": "If we change the CTA from 'Reserve' to 'Reserve My Car' then click-through rate will improve because possessive language increases perceived commitment and reduces hesitation.",
-  "control": "Generic 'Reserve' button label",
-  "variant": "'Reserve My Car' with first-person possessive framing",
-  "primary_metric": "CTA click-through rate",
-  "secondary_metrics": ["booking completion rate", "time on page"],
-  "implementation_effort": "low",
-  "adobe_notes": "Track via eVar10 click event; use Adobe Target mbox on .btn-reserve for split delivery"
-}
-```
+## Documentation
 
----
-
-## Requirements
-
-- Modern browser with DevTools access
-- OpenAI API key with GPT-4o access (`sk-proj-...`)
-- No build step, no dependencies — single vanilla JS file
-
----
-
-## Roadmap
-
-- [ ] README localization for Adobe Analytics Reporting API integration
-- [ ] Pull live conversion data to auto-prioritize ideas by impact
-- [ ] Export ideas to CSV / Jira ticket format
-- [ ] Bookmarklet version for one-click injection
-
----
-
-## Author
-
-**Ramsey Lewis** — Senior Solutions Engineer
-[GitHub: RamseyJLewis](https://github.com/RamseyJLewis)
-
----
+- [Roadmap](ROADMAP.md) and [decisions](docs/DECISIONS.md)
+- [Product evaluation](docs/PRODUCT-EVALUATION.md): scoring page, rubric and release criterion
+- [AI architecture](docs/AI-ARCHITECTURE.md): gateway, cost controls and what a provider would need
+- [Agent skill](docs/AGENT-SKILL.md): optional package, with Agensi as a possible channel after the MVP
+- [Design and contribution rules](AGENTS.md) and [deployment boundaries](DEPLOYMENT.md)
 
 ## License
 
-MIT
+All rights reserved for the version from December 2026 onward. The original scripts were published with a README that says MIT, and keep those terms.
+
+This takes back no permission given earlier, including for copies of drafts that named MIT. GitHub's terms let its users view and fork this public repository. Third-party packages keep their own licenses.
+
+Built by [Ramsey Lewis](https://ramseyjlewis.com).

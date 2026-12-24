@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src '{{STYLE_HASH}}'; script-src '{{SCRIPT_HASH}}'; base-uri 'none'; form-action 'none'">
+<title>LiftHarrier hypothesis review | Harrier CX</title><style>{{STYLE}}</style></head>
+<body><header><div class="bar"><div class="brand">HARRIER CX</div><span>LiftHarrier · Offline review · Copy {{REVIEWER}}</span></div></header>
+<main><h1>Hypothesis review</h1>
+<p class="lead">Score each idea on six questions. Nobody has measured these ideas, so judge the idea, not whether you expect it to win.</p>
+<section class="notice" aria-label="Before you start"><ul>
+<li>Work alone and do not discuss scores until everyone has finished.</li>
+<li>Some ideas are deliberately flawed to check the review. They are not marked.</li>
+<li>Keep the given order, because each reviewer has a different one. Take breaks when you need them.</li>
+<li>Do not enter names, client details or real page data in the notes.</li>
+<li>Nothing is sent or stored for you. Save a progress file before you close this page.</li></ul></section>
+<div class="tools"><button id="save" type="button">Save progress file</button><div><label for="load">Continue from a progress file</label><input id="load" type="file" accept=".csv,text/csv"></div></div>
+<p class="track"><label for="progress" id="progressText"></label><progress id="progress" max="{{COUNT}}" value="0"></progress></p>
+<p id="status" class="status" role="status"></p>
+<div id="confirm" class="notice" role="group" aria-labelledby="confirmText" hidden><p id="confirmText"></p>
+<div class="actions"><button id="keep" type="button">Keep my current answers</button><button id="replace" type="button">Replace them with the file</button></div></div>
+<section class="panel" id="idea" aria-labelledby="title"><p class="meta" id="position"></p><h2 id="title" tabindex="-1"></h2>
+<p id="hypothesis" class="hypothesis"></p><dl class="facts" id="facts"></dl>
+<details><summary>Measurement plan for this goal</summary><ul id="plan"></ul></details>
+<div id="scores"></div>
+<label for="notes">Note</label><textarea id="notes" aria-describedby="noteHint"></textarea><p id="noteHint" class="help"></p>
+<p id="open" class="open"></p>
+<div class="actions"><button id="previous" type="button">Previous</button><button id="next" type="button">Next</button><button id="nextOpen" type="button">Next incomplete idea</button></div></section>
+<p class="finish"><button id="finish" class="primary" type="button" disabled>Download finished review</button></p></main>
+<footer>Harrier CX. Synthetic ideas only.</footer>
+<script type="application/json" id="data">{{DATA}}</script><script>{{SCRIPT}}</script></body></html>

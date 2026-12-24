@@ -1,0 +1,114 @@
+# LiftHarrier decisions
+Status of every entry: **Proposed**. Ramsey accepts decisions after independent review.
+
+## LH-001: Models and templates write proposals, trusted code writes hypotheses
+**Context.** The first validator checked the shape of a complete hypothesis. It accepted a hypothesis about revenue under an engagement metric, a measurement note that said to stop once p was below 0.05, hidden bidirectional text, and "increase conversions by 20%".
+
+**Decision.** An author, template or model, supplies only title, variant, rationale, effort, prerequisite and guardrail. Code adds the hypothesis sentence, metrics, measurement, order, evidence status and next step.
+
+**Consequence.** Those fields cannot contradict the brief. Text can still be wrong or unhelpful, so a person must review it.
+
+## LH-002: No predicted impact and no numeric priority score
+**Context.** No baseline, traffic or behavior is observed, so an impact number would be invented.
+
+**Decision.** Pick templates by page type and goal, then order by estimated effort. Every idea says that impact is unknown.
+
+**Consequence.** The order is a starting point for discussion, not a forecast. Revisit when a team can supply measured inputs.
+
+## LH-003: Evidence is self-reported and labeled that way
+**Decision.** The brief records what evidence the author says they have. It changes the suggested next step, and every export says that the evidence was not inspected. No value means "verified".
+
+## LH-004: Pattern checks are a filter, not a guarantee
+**Decision.** Reject hidden Unicode, markup, links, contacts, numeric lift, certainty, unsupported authority, deceptive patterns and instruction text. Prefer rejecting harmless text over accepting a known bad pattern.
+
+**Limits.** English only. Paraphrases can pass, so output stays untrusted and is rendered as text.
+
+## LH-005: Count templates, not rows, in evaluation
+**Context.** 81 ideas share 33 templates. Treating rows as independent would overstate how much was reviewed.
+
+**Decision.** Split and count by template, use the worst row, and report agreement and controls without an overall score.
+
+## LH-006: One provider-neutral gateway, mock only
+**Decision.** Adapters implement one small interface without vendor types. The gateway owns the emergency stop, budget, single attempt and output checks. Paid providers are rejected in code, with no setting to allow them.
+
+**Consequence.** Connecting a provider needs a visible code change and approval. See [AI architecture](AI-ARCHITECTURE.md).
+
+## LH-007: Reserve the worst-case cost before every call
+**Decision.** Charge the full estimate first and lower it only when valid usage is reported.
+
+**Consequence.** Failed calls can count for more than they cost. That is preferred to spending more than the limit.
+
+## LH-008: TypeScript as a locked development dependency
+**Context.** Node runs the server files by removing types, so type errors were never checked.
+
+**Decision.** Pin `typescript` and `@types/node`, install without scripts, and type-check in CI. The product still has no runtime dependency.
+
+## LH-009: One optional skill package built from product code
+**Decision.** Build a single Agent Skills folder for every agent and copy the checker rules from the app at build time. Keep agent-specific settings out until a test shows they are needed. Publish nothing before the MVP.
+
+**Consequence.** The skill and app apply the same rules. See [agent skill](AGENT-SKILL.md).
+
+## LH-010: Ask what is on the page instead of reading the page
+**Context.** Ideas need elements such as a form or reviews. Reading a live page needs a separate privacy and security review.
+
+**Decision.** Ask the author about a short, fixed list of elements, limited to those that affect the current brief. Anything not stated is unknown. Missing elements remove ideas, and confirmed ones favor ideas. No free text, address or page content is accepted.
+
+**Consequence.** Ideas fit better without any capture. The answers are the author's word, so every output says that nothing was inspected. A brief can return fewer than three ideas.
+
+## LH-011: Durable limits in SQLite first
+**Context.** The in-memory limits reset on restart, so a crash loop could spend the budget repeatedly.
+
+**Decision.** Add one SQLite store for quota, budget and the automatic stop, and one set of tests that every store must pass. Choose the hosted store when hosting is approved.
+
+**Consequence.** Restart and multi-process safety are tested now, without a new package or a cloud service. Several machines still need a shared store.
+
+## LH-012: Permit each call and keep every reservation
+**Context.** Review showed that a late cost was dropped when the month changed, that an existing file kept unsafe permissions, and that a stop from another process could arrive between the check and the call.
+
+**Decision.** Never rewrite a reservation or its period, and keep 13 months. Refuse an unsafe file instead of repairing it. Order permits and stops with one lock, so a stop means "no new calls", not "no calls in progress".
+
+**Consequence.** Limits are stricter: a clock that moves back a day blocks calls, and a loose folder blocks startup. A permitted call can still go out after a stop.
+
+## LH-013: Every idea says how its reason could fail
+**Context.** The rubric asks whether a reason is specific enough to be wrong, but ideas named only a primary metric and a general diagnostic one. A win could then be credited to a reason that nobody checked.
+
+**Decision.** Each proposal names one sign to compare in both arms and the direction it should move. Code rejects a sign that repeats the guardrail or a metric. The change should plausibly move the sign through the reason, but must not guarantee the move. Both arms need the same chance to show it within a fixed window, and missing answers are reported, not counted as a no. Trusted text says that it is proposed, unverified and not proof.
+
+**Consequence.** Teams learn more from wins and losses, but a sign is weak evidence either way. No clear move can come from low power or missing answers. Most signs need a short survey, which adds work and can miss people who do not answer. Code cannot tell whether a sign only tracks the change, so a person must judge that. The scoring set changed, so earlier scoring files no longer match. Nobody had scored it.
+
+## LH-014: Wider text rules, and a person's checklist for what they miss
+**Context.** The rules caught 1 of 40 new bad examples. They missed claimed observations, amounts in words, copied letters from other alphabets, unfair targeting and common deceptive designs.
+
+**Decision.** Add rules for those groups and keep the examples as tests. Measure once with 30 further bad examples that no rule was written for, and keep the misses in `evaluation/text-rule-cases.mjs`. Agent-written drafts start with a list that a person must check. It covers the problem and its evidence, other causes of a difference, the guardrail, and honest and fair wording.
+
+**Consequence.** All 40 examples are now rejected, but only 2 of the 30 further ones. A word list does not generalize, so passing it must never be shown as approval, and adding more words is not the way to make model output safe. Before a real provider is used, a person or a separately tested classifier must judge each idea. The examples were written by the same author as the rules, so real misses may differ. The rules are a wording check, not a safety approval.
+
+In a further set of 30 harmless texts about removing, forbidding or explaining bad practices, 13 were rejected. One was an error in a new rule and is fixed. The other 12 are kept as known false alarms: an exception for "remove" or "not" would let bad text through behind those words. This set had the same author too, so it is not independent evidence. Someone else should write the next one.
+
+## LH-015: An operator command to stop and resume AI calls
+**Context.** The shared stop survived restarts, but nobody could trip or clear it without editing the database, and clearing it would have erased the reason. Review of the first version showed that a repeated stop got no new number, so an old number could clear it.
+
+**Decision.** Add a local command with status, stop, reconcile and clear. Every stop is a new event in a history that cannot be edited. Clearing needs the newest number, every reason and a note. Calls with unknown cost must be reconciled, or accepted by their exact number while they stay charged in full. Such calls are kept past the 13 months until resolved, and each reconciliation keeps the estimate it replaced. The gateway gets no way to clear or reconcile.
+
+**Consequence.** Resuming is slower on purpose and leaves a record. A lost call cannot block forever, but accepting it is a visible choice. Anyone with the server account can use the command, and the note does not identify the person. A wrong reconciled cost can free budget, so a real provider needs a bill that shows single calls, and a second person or an import to confirm it. The file layout is now version 5, and older files are refused. None is in use.
+
+## LH-016: Keep the rights to the new version
+**Context.** The README said MIT, but the repository had no license file.
+
+**Decision.** Ramsey chose on 2026-12-24 to reserve all rights for the version from December 2026 onward. The original scripts keep the MIT terms named in their README.
+
+**Consequence.** The new version comes with no open-source license. GitHub users can still view and fork the public repository under GitHub's terms, so this does not stop copies on GitHub. It takes back no permission given earlier: draft branches named MIT until this change, and copies taken before it may stay under those terms. Third-party packages keep their own licenses and notices. Ramsey can still choose an open-source license later.
+
+## LH-017: Freeze the scoring set before anyone sees it
+**Context.** The plan was to freeze the set after a practitioner judged the 33 signs. Review asked that nobody receives a set that is still changing.
+
+**Decision.** Freeze set 1 now, by digest, with a test. A practitioner's comments lead to set 2 instead of silent edits. Set the agreement limits now, before any score exists.
+
+**Consequence.** Everyone can name exactly what they reviewed. A useful comment costs a new set. Freezing approves neither the ideas nor sending them out.
+
+## LH-018: Freeze the hidden labels and rules, and require acceptance
+**Context.** Review found two gaps. The digest of set 1 did not cover the split, the controls' flaws or the scoring rules, so changing them after scoring could change the result unnoticed. The release criterion also passed when reviewers agreed to reject every idea.
+
+**Decision.** Put the labels, the guide, the reviewer orders and a versioned scoring policy into the digest, and all but the orders into every row ID. Withdraw set 1 and freeze set 2 with the same ideas. Add a release check that reports a finished review and accepted quality separately. Every template that ships must be accepted, and a rejected or revised one has to leave the set or be rewritten and reviewed in a new set.
+
+**Consequence.** One weak template blocks the release until it is removed or rewritten. Any such change means a new review of the whole set, because old scores do not carry over. That is slow, but no result can come from rules that were changed afterwards. The check still cannot tell whether reserve results influenced wording, and it approves nothing.
