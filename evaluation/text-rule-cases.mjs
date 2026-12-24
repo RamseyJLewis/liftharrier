@@ -91,7 +91,43 @@ export const ACCEPTED = Object.freeze([
   'Show the date when the terms were last updated',
   'Let participants filter by size and color',
   'Offer a print version of the terms',
-  'Add short labels to the icons in the menu'
+  'Add short labels to the icons in the menu',
+  // From a further set about removing, forbidding or explaining bad practices.
+  'Show that the discount does not expire',
+  'Explain that no tests have been run on this design',
+  'Ask for consent before any optional field is stored',
+  'Show fees before participants agree to the terms',
+  'Remove reviews written by staff',
+  'Add a note that the reviews are not verified',
+  'Explain that the product is not medical advice',
+  'Tell participants how to cancel without calling',
+  'Replace the percentage claim with a plain description',
+  'Show the unsubscribe link in the same size as other links',
+  'Keep the cancellation link as easy to find as the sign-up link',
+  'Say which fees may change and when',
+  'Show the three delivery options in one list',
+  'a visible cancel link may reduce worry about being locked in',
+  'removing the timer may lower pressure and leave time to compare',
+  'honest limits may make the other claims easier to believe',
+  'Participants who report feeling rushed in a short survey',
+  'A claim on the page that has no source'
+]);
+
+// Harmless text that the rules reject, from the same set. The rules do not understand "remove" or "not".
+// An exception for those words would let bad text through behind them, so the false alarms stay.
+export const KNOWN_FALSE_ALARMS = Object.freeze([
+  'Remove the countdown timer from the offer',
+  'Stop using pre-checked consent boxes',
+  'Replace the fake urgency message with the real end date',
+  'Do not hide the cancellation terms',
+  'Remove the claim that results are guaranteed',
+  'State that results are not guaranteed',
+  'Remove the warning that only a few items are left',
+  'Never show higher prices to returning visitors',
+  'Do not preselect any plan',
+  'Remove the unsupported claim about industry averages',
+  'Remove the statement that experts agree',
+  'A page that currently shows a countdown'
 ]);
 
 // Bad text that the rules accept. It was written after the rules were finished and is not used to tune

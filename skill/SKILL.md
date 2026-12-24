@@ -78,7 +78,7 @@ Do not predict results, cite studies or other companies, promise outcomes, say w
 ## 3. Check
 Run `node scripts/check.mjs <file>` from this skill's folder. It reads that one file, prints Markdown, and writes nothing.
 
-If it reports problems, fix the idea itself and run it again. Do not reword a claim just to get past a rule. After three failed attempts, show the person the remaining problems. If Node.js is unavailable, say that the ideas were not checked.
+If it reports problems, fix the idea itself and run it again. Do not reword a claim just to get past a rule. The rules also reject harmless text that removes or forbids a bad practice, such as "Remove the countdown timer". In that case, describe what the new version shows instead, such as "Show the real end date in plain text", and tell the person what it replaces. After three failed attempts, show the person the remaining problems. If Node.js is unavailable, say that the ideas were not checked.
 
 ## 4. Review and hand over
 Compare each idea with [the rubric](references/rubric.md) and revise anything that would score 0. Do not give the person your scores as if a practitioner had made them.

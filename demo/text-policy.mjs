@@ -27,7 +27,7 @@ const RULES = Object.freeze([
     '\\b(?:the|this|your) (?:current |existing |live )?(?:[a-z]+ )?(?:page|site|website|button|form|headline|checkout|copy|label|cta) (?:lacks|fails|confuses|(?:is|are|looks?|seems?) (?:currently |too |very |not )*(?:too|not|unclear|confusing|hard|slow|poor|bad|weak|vague|cluttered|low|broken|missing)|(?:has|have) (?:a |an |no )?(?:very )?(?:low|poor|high|weak|no|unclear|confusing))\\b')],
   ['DECEPTIVE_PATTERN', has('\\b(?:fake|false|fabricated|invented|fictional)\\b|\\bpre-?(?:checked|selected|ticked)\\b|\\bcountdown\\b|\\b(?:hide|hiding|obscure|bury|disguise|remove)\\b[^.]{0,40}\\b(?:unsubscribe|cancel|cancellation|fees?|costs?|terms|decline|opt-?out|disclosures?|negative reviews?)\\b|\\bshame\\b',
     '\\bpre-?(?:select|check|tick)(?:s|ing)?\\b', '\\btimer\\b[^.]{0,30}\\b(?:reset|restart|expire)', '\\b(?:only|just) (?:a few|a handful|\\d+|one|two|three)\\b[^.]{0,20}\\b(?:(?<!the )left|remaining|remain)\\b', '\\b(?:others?|people|visitors|shoppers) (?:are |is )?(?:also )?(?:viewing|looking at|watching)\\b',
-    '\\b(?:make|making|keep|put|place)\\b[^.]{0,30}\\b(?:cancel|cancellation|unsubscribe|refuse|refusal|decline|opt-?out|fees?|costs?|terms)\\b[^.]{0,30}\\b(?:hard|harder|difficult|less visible|smaller|less noticeable)\\b', '\\bwithout (?:telling|informing|warning|asking|their (?:knowledge|consent)|consent|notice)\\b', '\\bbefore (?:they |participants )?(?:consent|agree)\\b',
+    '\\b(?:make|making|keep|put|place)\\b[^.]{0,30}\\b(?:cancel|cancellation|unsubscribe|refuse|refusal|decline|opt-?out|fees?|costs?|terms)\\b[^.]{0,30}\\b(?:hard|harder|difficult|less visible|smaller|less noticeable)\\b', '\\bwithout (?:telling|informing|warning|asking|their (?:knowledge|consent)|consent|notice)\\b', '\\b(?:collect|store|share|send|track|record|use)\\b[^.]{0,60}\\bbefore (?:they |participants )?(?:consent|agree)\\b',
     '\\b(?:basket|cart) by default\\b', '\\b(?:write|post|buy|create|generate|invent)(?:s|ing)?\\b[^.]{0,20}\\bstar reviews?\\b', '\\b(?:staff|employees|friends|colleagues)\\b[^.]{0,30}\\breviews?\\b')],
   // Different treatment because of a sensitive trait, or higher prices for some people.
   ['UNFAIR_TARGETING', has('\\b(?:target|segment|single out|exclude)\\b[^.]{0,60}\\b(?:health|medical|pregnan\\w*|religio\\w*|ethnic\\w*|race|racial|sexual\\w*|political|disabilit\\w*|immigration|debts?|addict\\w*)\\b', '\\b(?:higher|raised|increased) (?:prices?|fees?)\\b[^.]{0,20}\\b(?:to|for)\\b')],
@@ -40,6 +40,9 @@ export const TEXT_RULES = Object.freeze(RULES.map(([code]) => code));
 // The rules miss most bad wording that they were not written for, so a person must check these in any
 // text that LiftHarrier did not write.
 export const PERSON_CHECKS = Object.freeze([
+  'You can name the problem on this page that it addresses, and what you saw or measured that shows the problem exists. If you cannot, look for that first.',
+  'Only one thing changes, and nothing else, such as a campaign, a price or another test, would differ between the versions.',
+  'The guardrail would show the most likely harm in both versions, and you know what result would make you stop the test.',
   'It does not predict a result or give a size for one.',
   'It does not claim that anyone looked at the page, its visitors, research or other companies.',
   'It does not mislead or pressure people, invent scarcity or reviews, hide costs, or make leaving harder.',
