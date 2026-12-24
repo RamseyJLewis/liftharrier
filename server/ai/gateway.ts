@@ -60,9 +60,11 @@ export function createGateway({ provider, ledger, isEnabled, stop = createMemory
   boundedInt(provider.price.outputMicrosPerMillion, 0, 1_000_000_000);
   boundedInt(maxOutputTokens, 1, 8000); boundedInt(maxCallMicros, 0, 10_000_000);
   // Kept as well as the switch, so this gateway stops even if the switch cannot be written.
-  let halted = false, unsaved: StopReason | null = null;
-  const save = () => { if (unsaved !== null) try { stop.trip(unsaved); unsaved = null; } catch { /* stopped here, and tried again at the next request */ } };
-  const halt = (reason: StopReason) => { halted = true; unsaved ??= reason; save(); };
+  // It stays stopped until it is started again, also after a person clears the shared stop.
+  let halted = false;
+  const unsaved: StopReason[] = [];
+  const save = () => { try { while (unsaved.length) { stop.trip(unsaved[0]!); unsaved.shift(); } } catch { /* stopped here, and tried again at the next request */ } };
+  const halt = (reason: StopReason) => { halted = true; unsaved.push(reason); save(); };
   const startedAt = now(), startedElapsed = elapsed();
   const readClock = () => {
     const at = now(), ahead = (at - startedAt) - (elapsed() - startedElapsed);

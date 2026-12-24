@@ -12,7 +12,7 @@ import { boundedInt } from './contract.ts';
 import type { QuotaStore } from './quota.ts';
 import type { StopReason, StopSwitch } from './stop.ts';
 
-const WINDOW_MS = 60_000, SCHEMA_VERSION = 3;
+const WINDOW_MS = 60_000, SCHEMA_VERSION = 4;
 
 export type SqliteLimitsConfig = Readonly<{ path: string; budget: BudgetLimits; quota: { userLimit: number; globalLimit: number; principalLimit: number } }>;
 
@@ -89,7 +89,8 @@ function openFile(path: string, create: boolean) {
           BEGIN SELECT RAISE(ABORT, 'RESERVATION_FIXED'); END;
         CREATE TABLE request (at INTEGER NOT NULL, principal TEXT NOT NULL) STRICT;
         CREATE TABLE clock (name TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT;
-        CREATE TABLE stop_event (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('stopped', 'cleared')), detail TEXT NOT NULL) STRICT;
+        CREATE TABLE stop_event (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('stopped', 'cleared', 'reconciled')),
+          detail TEXT NOT NULL, calls INTEGER, micros INTEGER, reservation TEXT) STRICT;
         CREATE TRIGGER stop_event_kept BEFORE DELETE ON stop_event BEGIN SELECT RAISE(ABORT, 'STOP_EVENT_FIXED'); END;
         CREATE TRIGGER stop_event_fixed BEFORE UPDATE ON stop_event BEGIN SELECT RAISE(ABORT, 'STOP_EVENT_FIXED'); END;
         PRAGMA user_version = ${SCHEMA_VERSION};`);
@@ -99,26 +100,39 @@ function openFile(path: string, create: boolean) {
     db.exec('PRAGMA busy_timeout = 250;');
   } catch (error) { db.close(); throw error; }
 
-  const lastEvent = () => db.prepare('SELECT id, kind FROM stop_event ORDER BY id DESC LIMIT 1').get();
+  // Reconciling a cost never starts or ends a stop.
+  const lastEvent = () => db.prepare("SELECT id, kind FROM stop_event WHERE kind <> 'reconciled' ORDER BY id DESC LIMIT 1").get();
   const isTripped = () => { const last = lastEvent(); return last !== undefined && last.kind !== 'cleared'; };
-  // Each reason is recorded once per stop. A second reason is kept too, so that clearing one cause
-  // cannot hide another.
-  const trip = (reason: StopReason) => transaction(() => {
-    if (number("SELECT COUNT(*) AS value FROM stop_event WHERE kind = 'stopped' AND detail = ? AND id > (SELECT COALESCE(MAX(id), 0) FROM stop_event WHERE kind = 'cleared')", reason) > 0) return;
-    db.prepare("INSERT INTO stop_event (at, kind, detail) VALUES (?, 'stopped', ?)").run(Date.now(), reason);
-  });
+  // Every stop is a new event with a new number, also for a reason that is already recorded. Somebody
+  // who read an earlier number can therefore never clear a later stop. Gateways stop asking for calls
+  // once stopped, so only calls already in progress can add events.
+  const trip = (reason: StopReason) => { db.prepare("INSERT INTO stop_event (at, kind, detail) VALUES (?, 'stopped', ?)").run(Date.now(), reason); };
   return { db, transaction, number, lastEvent, isTripped, trip };
 }
 
 const charged = 'SELECT COALESCE(SUM(COALESCE(actual, reserved)), 0) AS value FROM reservation WHERE ';
 
-export type StopEvent = Readonly<{ number: number; at: number; kind: 'stopped' | 'cleared'; detail: string }>;
+// Permitted without a recorded cost: still running, or lost. Charged at the full estimate.
+const unresolved = 'permitted = 1 AND actual IS NULL';
+
+export type StopEvent = Readonly<{ number: number; at: number; kind: string; detail: string; calls: number | null; micros: number | null; reservation: string | null }>;
+
+const checkNote = (note: string) => {
+  if (typeof note !== 'string' || note !== note.trim() || note.length < 10 || note.length > 300 || /[\p{C}\p{Zl}\p{Zp}]/u.test(note)) throw Error('INVALID_NOTE');
+};
 
 // For a person at the server, never for the gateway: it is the only way to clear a stop. It opens an
-// existing file, has no spending or quota functions, and shows no caller IDs.
+// existing file, cannot reserve or permit anything, and shows no caller IDs.
 export function openOperatorLimits(path: string) {
   const { db, transaction, number, lastEvent, isTripped, trip } = openFile(path, false);
   db.exec('PRAGMA busy_timeout = 5000;'); // A person can wait, and a stop matters more than speed.
+  // Every reason since the last clearing, however many events there are.
+  const causes = () => db.prepare(`SELECT detail AS reason, COUNT(*) AS times, MIN(at) AS first, MAX(at) AS last, MAX(id) AS newest FROM stop_event
+    WHERE kind = 'stopped' AND id > (SELECT COALESCE(MAX(id), 0) FROM stop_event WHERE kind = 'cleared') GROUP BY detail ORDER BY newest DESC`).all()
+    .map(c => ({ reason: String(c.reason), times: Number(c.times), first: Number(c.first), last: Number(c.last), newest: Number(c.newest) }));
+  const openCalls = () => number(`SELECT COUNT(*) AS value FROM reservation WHERE ${unresolved}`);
+  const openMicros = () => number(charged + unresolved);
+  const requireStopped = () => { if (!isTripped()) throw Error('NOT_STOPPED'); };
   return {
     status(at: number) {
       const now = periodsOf(at);
@@ -126,26 +140,39 @@ export function openOperatorLimits(path: string) {
       db.exec('BEGIN');
       try {
         return {
-          stopped: isTripped(), day: now.day, month: now.month,
+          stopped: isTripped(), causes: causes(), day: now.day, month: now.month,
           dayMicros: number(charged + 'month = ? AND day = ?', now.month, now.day), monthMicros: number(charged + 'month = ?', now.month),
           dayCalls: number('SELECT COUNT(*) AS value FROM reservation WHERE month = ? AND day = ? AND permitted = 1', now.month, now.day),
-          // Permitted without a recorded cost: still running, or lost. Charged at the full estimate.
-          openCalls: number('SELECT COUNT(*) AS value FROM reservation WHERE permitted = 1 AND actual IS NULL'),
-          openMicros: number(charged + 'permitted = 1 AND actual IS NULL'),
-          events: db.prepare('SELECT id, at, kind, detail FROM stop_event ORDER BY id DESC LIMIT 20').all()
-            .map(e => ({ number: Number(e.id), at: Number(e.at), kind: e.kind, detail: String(e.detail) }) as StopEvent)
+          openCalls: openCalls(), openMicros: openMicros(),
+          oldestOpen: db.prepare(`SELECT id, reserved_at, reserved FROM reservation WHERE ${unresolved} ORDER BY reserved_at, id LIMIT 20`).all()
+            .map(r => ({ call: String(r.id), at: Number(r.reserved_at), micros: Number(r.reserved) })),
+          events: db.prepare('SELECT id AS number, at, kind, detail, calls, micros, reservation FROM stop_event ORDER BY id DESC LIMIT 20').all() as unknown as StopEvent[]
         };
       } finally { db.exec('COMMIT'); }
     },
     stop: () => trip('OPERATOR'),
-    // The number of the newest event proves that the person has seen every reason up to now.
-    clear(newest: number, note: string) {
-      if (typeof note !== 'string' || note !== note.trim() || note.length < 10 || note.length > 300 || /[\p{C}\p{Zl}\p{Zp}]/u.test(note)) throw Error('INVALID_NOTE');
+    // Records the cost of one lost call from the provider's bill. Only while stopped, so that it cannot
+    // free budget for running gateways. A different cost that still arrives later stops them again.
+    reconcile(call: string, micros: number, note: string) {
+      boundedInt(micros, 0, MAX_MICROS); checkNote(note);
       transaction(() => {
-        const last = lastEvent();
-        if (last === undefined || last.kind === 'cleared') throw Error('NOT_STOPPED');
-        if (last.id !== newest) throw Error('NEWER_STOP');
-        db.prepare("INSERT INTO stop_event (at, kind, detail) VALUES (?, 'cleared', ?)").run(Date.now(), note);
+        requireStopped();
+        if (Number(db.prepare(`UPDATE reservation SET actual = ? WHERE id = ? AND ${unresolved}`).run(micros, call).changes) !== 1) throw Error('CALL_NOT_OPEN');
+        db.prepare("INSERT INTO stop_event (at, kind, detail, micros, reservation) VALUES (?, 'reconciled', ?, ?, ?)").run(Date.now(), note, micros, call);
+      });
+    },
+    // The person repeats the newest number and names every reason, because a number alone does not show
+    // that they read all of them. Calls with an unknown cost block this, unless the person accepts
+    // exactly that many. They stay charged in full and count against the budget as before.
+    clear(newest: number, reasons: readonly string[], note: string, acceptUnresolved = 0) {
+      boundedInt(acceptUnresolved, 0, Number.MAX_SAFE_INTEGER); checkNote(note);
+      transaction(() => {
+        requireStopped();
+        if (lastEvent()?.id !== newest) throw Error('NEWER_STOP');
+        if ([...reasons].sort().join() !== causes().map(c => c.reason).sort().join()) throw Error('REASONS_DIFFER');
+        const calls = openCalls();
+        if (calls !== acceptUnresolved) throw Error('UNRESOLVED_CALLS');
+        db.prepare("INSERT INTO stop_event (at, kind, detail, calls, micros) VALUES (?, 'cleared', ?, ?, ?)").run(Date.now(), note, calls, openMicros());
       });
     },
     close: () => db.close()

@@ -206,7 +206,7 @@ test('the limits file and its side files are private, and an unsafe file or fold
 });
 
 test('a file with other contents is refused and left alone', async () => {
-  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 2', 'PRAGMA user_version = 4']) {
+  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 3', 'PRAGMA user_version = 5']) {
     const path = newPath(), db = new DatabaseSync(path);
     db.exec(setup); db.close(); await chmod(path, 0o600);
     assert.throws(() => openSqliteLimits({ path, budget, quota }), /UNSUPPORTED_LIMITS_FILE/);
@@ -291,33 +291,91 @@ test('operator: sees spending, stops every process, and clears only the newest s
   await store.ledger.settle(done, 1_000_001);
   let r = cli('status', path);
   assert.equal(r.code, 0, r.err);
-  for (const text of [/not stopped by this file/, /\$2\.500001 charged, 2 calls permitted/, /Calls without a recorded cost: 1, charged at the full estimate of \$1\.500000/]) assert.match(r.out, text);
+  for (const text of [/not stopped by this file/, /\$2\.500001 charged, 2 calls permitted/, /Calls with unknown cost: 1, charged at the full estimate of \$1\.500000/]) assert.match(r.out, text);
   assert.doesNotMatch(r.out, /secret-caller/);
-  assert.match(cli('clear', path, '1', 'nothing to clear here').err, /not stopped/);
+  assert.match(cli('clear', path, '1', 'OPERATOR', 'nothing to clear here').err, /not stopped/);
 
   r = cli('stop', path);
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /AI calls: STOPPED/);
   assert.equal(store.stop.permit(waiting), false);
-  // Another cause arrives after the person looked. It must not be cleared unseen.
-  store.stop.trip('COST_NOT_RECORDED'); store.stop.trip('COST_NOT_RECORDED'); store.stop.trip('OPERATOR');
-  r = cli('clear', path, '1', 'I stopped it by mistake');
-  assert.equal(r.code, 1);
-  assert.match(r.err, /not the number of the newest stop/);
-  assert.equal(store.stop.isTripped(), true);
-  assert.match(cli('status', path).out, /  2  .+ stopped: COST_NOT_RECORDED\n  1  .+ stopped: OPERATOR/);
-  for (const note of ['', 'short', 'two\nlines of text', ' outer space here', 'x'.repeat(301), 'hidden \u202e text here']) assert.equal(cli('clear', path, '2', note).code, 1);
-  r = cli('clear', path, '2', 'Disk was full. Freed space and checked the bill.');
-  assert.equal(r.code, 0, r.err);
-  assert.match(r.out, /  3  .+ cleared: Disk was full\. Freed space and checked the bill\./);
-  assert.equal(store.stop.permit(waiting), true);
-  // The same reason can stop calls again, and the history cannot be edited.
+  // Another cause arrives after the person looked. The number and the reasons both have to match.
   store.stop.trip('COST_NOT_RECORDED');
+  const note = 'Disk was full. Freed space and checked the bill.', clear = (...args) => cli('clear', path, ...args);
+  assert.match(clear('1', 'OPERATOR', note).err, /not the number of the newest stop/);
+  for (const reasons of ['OPERATOR', 'COST_NOT_RECORDED', 'COST_NOT_RECORDED,OPERATOR,CLOCK_JUMPED', '', 'OPERATOR,OPERATOR']) assert.match(clear('2', reasons, note).err, /Name every reason/, reasons);
+  for (const bad of ['', 'short', 'two\nlines of text', ' outer space here', 'x'.repeat(301), 'hidden \u202e text here']) assert.match(clear('2', 'OPERATOR,COST_NOT_RECORDED', bad).err, /one line of 10 to 300/);
+  // The cost of one call is unknown. Going on needs the exact number, and frees no budget.
+  assert.match(clear('2', 'OPERATOR,COST_NOT_RECORDED', note).err, /cost of some calls is unknown/);
+  assert.match(clear('2', 'OPERATOR,COST_NOT_RECORDED', note, '--accept-unknown-costs', '2').err, /cost of some calls is unknown/);
   assert.equal(store.stop.isTripped(), true);
+  const before = store.ledger.totals(now);
+  r = clear('2', 'OPERATOR,COST_NOT_RECORDED', note, '--accept-unknown-costs', '1');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /  3  .+ cleared: Disk was full\. .+ \(accepted 1 calls with unknown cost, charged at \$1\.500000\)/);
+  assert.match(r.out, /Calls with unknown cost: 1, charged at the full estimate of \$1\.500000/);
+  assert.deepEqual(store.ledger.totals(now), before);
+  assert.equal(store.stop.permit(waiting), true);
+  await store.ledger.settle(waiting, 0);
+
+  // Reconciling needs a stop, one open call and a note. It does not end the stop.
+  const bill = 'Provider bill for December, line 4';
+  assert.match(cli('reconcile', path, lost, '0.25', bill).err, /not stopped/);
+  assert.equal(cli('stop', path).code, 0);
+  for (const [call, amount, why, expected] of [[done, '0.25', bill, /not a call with an unknown cost/], ['unknown', '0.25', bill, /not a call with an unknown cost/], [lost, '0.25', 'short', /one line/],
+    [lost, '-1', bill, /^Usage/], [lost, '0.1234567', bill, /^Usage/], [lost, '1e3', bill, /^Usage/]]) assert.match(cli('reconcile', path, call, amount, why).err, expected);
+  r = cli('reconcile', path, lost, '0.25', bill);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /AI calls: STOPPED/);
+  assert.match(r.out, /\$1\.250001 charged/);
+  assert.ok(r.out.includes('reconciled: ' + bill + ' (call ' + lost + ', $0.250000)'));
+  await assert.rejects(store.ledger.settle(lost, 7), /RESERVATION_SETTLED/);
+  // Reconciling does not change the number of the stop, and accepting calls that do not exist is refused.
+  assert.match(clear('4', 'OPERATOR', note, '--accept-unknown-costs', '1').err, /unknown/);
+  assert.equal(clear('4', 'OPERATOR', note).code, 0);
+
+  // The history cannot be edited, and the gateway's store cannot clear.
   const raw = new DatabaseSync(path);
   for (const sql of ['DELETE FROM stop_event', "UPDATE stop_event SET kind = 'cleared'"]) assert.throws(() => raw.exec(sql), /STOP_EVENT_FIXED/);
   raw.close();
-  for (const gate of [store, store.stop]) assert.ok(!('clear' in gate));
+  for (const gate of [store, store.stop]) assert.ok(!('clear' in gate) && !('reconcile' in gate));
+});
+
+test('operator: a repeated stop from another process cannot be cleared with the earlier number', () => {
+  const path = newPath(), store = open({ path }), note = 'I looked at the first stop only';
+  for (const again of [() => cli('stop', path), () => store.stop.trip('OPERATOR')]) {
+    assert.equal(cli('stop', path).code, 0);
+    const seen = /before clearing stop (\d+)\./.exec(cli('status', path).out)[1];
+    again();
+    assert.match(cli('clear', path, seen, 'OPERATOR', note).err, /not the number of the newest stop/);
+    assert.equal(store.stop.isTripped(), true);
+    const newest = /OPERATOR: 2 times.+before clearing stop (\d+)\./s.exec(cli('status', path).out)[1];
+    assert.ok(Number(newest) > Number(seen));
+    assert.equal(cli('clear', path, newest, 'OPERATOR', note).code, 0);
+    assert.equal(cli('clear', path, newest, 'OPERATOR', note).code, 1);
+  }
+  // An automatic reason that comes back is a new stop as well, and all reasons stay visible.
+  for (let i = 0; i < 25; i++) store.stop.trip(i === 0 ? 'CLOCK_JUMPED' : 'USAGE_ABOVE_ESTIMATE');
+  assert.match(cli('status', path).out, /USAGE_ABOVE_ESTIMATE: 24 times[^]+CLOCK_JUMPED: 1 time,/);
+});
+
+test('a gateway that stopped itself records every reason and stays stopped after a clearing', async () => {
+  const brief = { context: 'saas', goal: 'lead', friction: 'trust', evidence: 'none' }, large = { principalDailyMicros: 9_000_000, dailyMicros: 9_000_000, monthlyMicros: 9_000_000 };
+  const path = newPath(), store = open({ path, budget: large });
+  let saves = false;
+  const ledger = { ...store.ledger, settle: async () => { throw Error('disk'); } };
+  const stop = { ...store.stop, trip: reason => { if (!saves) throw Error('disk'); store.stop.trip(reason); } };
+  const make = parts => createGateway({ provider: createMockProvider(() => ({ usage: { inputTokens: 700, outputTokens: 1501 } })), isEnabled: () => true, now: () => at, ...parts });
+  const run = g => g(brief, new AbortController().signal, 'a'), g = make({ ledger, stop });
+  await run(g);
+  saves = true;
+  await assert.rejects(run(g), { code: 'DISABLED' });
+  const operator = openOperatorLimits(path), { causes } = operator.status(at);
+  assert.deepEqual(causes.map(c => c.reason).sort(), ['COST_NOT_RECORDED', 'USAGE_ABOVE_ESTIMATE']);
+  operator.clear(causes[0].newest, causes.map(c => c.reason), 'Fixed the disk and the estimate', 1);
+  operator.close();
+  await assert.rejects(run(g), { code: 'DISABLED' });
+  await run(make({ ledger: store.ledger, stop: store.stop }));
 });
 
 test('operator: a wrong path, file or command never looks like a stop and changes nothing', async () => {
@@ -333,7 +391,7 @@ test('operator: a wrong path, file or command never looks like a stop and change
   assert.match(cli('stop', text).err, /Do not assume that anything was stopped/);
   const loose = newPath(); open({ path: loose }).close(); await chmod(loose, 0o644);
   assert.match(cli('stop', loose).err, /can be changed by another account/);
-  for (const args of [[], ['status'], ['stop', loose, 'extra'], ['clear', loose, 'one', 'a long enough note'], ['clear', loose, '1'], ['resume', loose]]) {
+  for (const args of [[], ['status'], ['stop', loose, 'extra'], ['clear', loose, 'one', 'OPERATOR', 'a long enough note'], ['clear', loose, '1'], ['clear', loose, '1', 'OPERATOR', 'a long enough note', '--accept-unknown-costs', '0'], ['constructor', loose], ['resume', loose]]) {
     const r = cli(...args); assert.equal(r.code, 1); assert.match(r.err, /^Usage/); assert.equal(r.out, '');
   }
 });

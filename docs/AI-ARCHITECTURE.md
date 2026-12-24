@@ -57,11 +57,16 @@ These are application controls. A bug or a second instance could still overspend
 
 | Command | Effect |
 |---|---|
-| `status <file>` | Shows spending for the current UTC day and month, permitted calls without a recorded cost, and the last 20 stops and clearings |
+| `status <file>` | Shows spending for the current UTC day and month, every reason for the current stop, calls with unknown cost, and the last 20 events |
 | `stop <file>` | Stops every process that uses the file. It waits up to 5 seconds if the file is busy, and reports failure if it could not stop |
-| `clear <file> <number> "<note>"` | Allows calls again. Needs the number of the newest stop and a one-line note of what was found and fixed |
+| `reconcile <file> <call> <dollars> "<note>"` | Records the cost of one lost call from the provider's bill. Works only while stopped |
+| `clear <file> <number> <REASONS> "<note>"` | Allows calls again. Needs the number of the newest stop, every reason, and a one-line note of what was found and fixed |
 
-A second cause that arrives during a stop is recorded too, and changes the number, so nobody can clear a cause they have not seen. Triggers prevent changes to this history. The gateway can stop but has no function to clear. Running gateways continue after a clearing, unless one has an unsaved stop of its own or finds the same problem again. The note is not proof of who wrote it, and keys or personal data do not belong in it. If the file itself is broken, use the `isEnabled` setting or end the processes.
+- **Every stop counts.** Each stop gets a new number, also when calls are already stopped or the reason is the same. An old number cannot clear a newer stop. The number alone does not show that a person read every reason, so they also have to name each one.
+- **Unknown costs block clearing.** A permitted call without a recorded cost is still running or lost. Reconcile it, or add `--accept-unknown-costs` with the exact number of such calls. Accepted calls stay charged in full, still count against the budget and still appear in `status`. If a different cost arrives after reconciling, the gateway stops again.
+- **After clearing.** A gateway that stopped itself stays stopped until it is restarted. Other gateways continue.
+- **History.** Triggers prevent changes to these events. The gateway can stop but has no function to clear or reconcile. The note is not proof of who wrote it, and keys or personal data do not belong in it.
+- **Broken file.** Use the `isEnabled` setting or end the processes.
 
 It works on one machine with a local disk, not on a network drive or across servers. AWS functions would need a store such as DynamoDB. The permit is synchronous today, so that also needs a small interface change and a new check after the wait. The first tests in `tests/limit-stores.test.mjs` define what any store must do. Node marks its SQLite module as experimental in some versions, so check its status before production use.
 

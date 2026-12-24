@@ -86,8 +86,8 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 In a further set of 30 harmless texts about removing, forbidding or explaining bad practices, 13 were rejected. One was an error in a new rule and is fixed. The other 12 are kept as known false alarms: an exception for "remove" or "not" would let bad text through behind those words. This set had the same author too, so it is not independent evidence. Someone else should write the next one.
 
 ## LH-015: An operator command to stop and resume AI calls
-**Context.** The shared stop survived restarts, but nobody could trip or clear it without editing the database, and clearing it would have erased the reason.
+**Context.** The shared stop survived restarts, but nobody could trip or clear it without editing the database, and clearing it would have erased the reason. Review of the first version showed that a repeated stop got no new number, so an old number could clear it.
 
-**Decision.** Add a local command with status, stop and clear. Keep stops and clearings as a history that cannot be edited. Clearing needs the number of the newest stop and a written note. The gateway gets no way to clear.
+**Decision.** Add a local command with status, stop, reconcile and clear. Every stop is a new event in a history that cannot be edited. Clearing needs the newest number, every reason and a note. Calls with unknown cost must be reconciled, or accepted by their exact number while they stay charged in full. The gateway gets no way to clear or reconcile.
 
-**Consequence.** An operator can act quickly and leaves a record. Anyone with the server account can use it, and the note does not identify the person. The file layout is now version 3, and older files are refused. None is in use.
+**Consequence.** Resuming is slower on purpose and leaves a record. A lost call cannot block forever, but accepting it is a visible choice. Anyone with the server account can use the command, and the note does not identify the person. The file layout is now version 4, and older files are refused. None is in use.

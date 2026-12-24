@@ -7,6 +7,7 @@ export type StopSwitch = {
   // after trip returns, no permit is granted anywhere. A call permitted before that may still go out.
   // Only true allows the call. The reservation must come from the ledger that belongs to this switch.
   permit: (reservation: string) => boolean;
+  // Each call is a separate stop, even when already stopped or for the same reason.
   trip: (reason: StopReason) => void;
 };
 
