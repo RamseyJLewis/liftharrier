@@ -27,7 +27,7 @@ The original browser-console scripts (`ab-test-scanner*`, formerly LiftLab.Ideat
 
 - **App:** HTML, CSS and native JavaScript modules. No framework and no runtime packages.
 - **Server scaffold, not deployed:** TypeScript run directly by Node.js, with a mock service, a provider-neutral AI gateway and optional limits in Node's built-in SQLite.
-- **Quality checks:** Node.js test runner, TypeScript compiler, Chrome with ChromeDriver, axe-core and GitHub Actions.
+- **Quality checks:** Node.js test runner, TypeScript compiler, Chrome, Firefox and Safari through WebDriver, axe-core and GitHub Actions.
 - **Legacy prototype:** browser JavaScript, DOM inspection and a direct OpenAI API integration. Not approved for use.
 
 ## Run it locally
@@ -75,6 +75,7 @@ Drafts use the schema `harrier-ideate-draft/6`.
 ## Documentation
 
 - [Roadmap](ROADMAP.md) and [decisions](docs/DECISIONS.md)
+- [Private beta readiness](docs/PRIVATE-BETA.md): open gates and a tester script
 - [Product evaluation](docs/PRODUCT-EVALUATION.md): scoring page, rubric and release criterion
 - [AI architecture](docs/AI-ARCHITECTURE.md): gateway, cost controls and what a provider would need
 - [Agent skill](docs/AGENT-SKILL.md): optional package, with Agensi as a possible channel after the MVP

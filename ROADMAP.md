@@ -91,3 +91,8 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] Review fixes: signs that only tracked the change, repeated the main outcome or left out participants were replaced. Every sign is marked as proposed and unverified.
 - [x] Set 1 is frozen, with agreement limits fixed before any score exists.
 - [ ] A practitioner who will not score the set judges the 33 signs. Any change becomes frozen set 2.
+
+## Sprint 17: private beta preparation
+- [x] Main journeys of the preview and the scoring page run in Firefox and Safari in CI.
+- [x] [Readiness page and tester script](docs/PRIVATE-BETA.md), checked against the code.
+- [ ] The open gates on that page. They need people and Ramsey's decisions.
