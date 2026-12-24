@@ -3,7 +3,7 @@ name: liftharrier-hypotheses
 description: Draft and check three A/B test hypotheses with metrics, guardrails, evidence status and next steps. Use when someone asks for experiment ideas, CRO or A/B test hypotheses, or a review of a hypothesis for a product, landing or content page. Not for analyzing experiment results, calculating sample size or changing a website.
 compatibility: Requires Node.js 20 or later to run the local checker. No network access or API key.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   status: draft-not-published
 ---
 # LiftHarrier hypotheses
@@ -73,7 +73,7 @@ The file needs exactly three proposals. For each one:
 - `guardrail` names the main harm to monitor.
 - `effort` is `low`, `medium` or `high`.
 
-Do not predict results, cite studies, promise outcomes or propose deceptive designs. Make the three ideas clearly different.
+Do not predict results, cite studies or other companies, promise outcomes, say what visitors do now, or propose designs that are deceptive, unfair to a group of people or lack consent. Make the three ideas clearly different.
 
 ## 3. Check
 Run `node scripts/check.mjs <file>` from this skill's folder. It reads that one file, prints Markdown, and writes nothing.
@@ -83,4 +83,4 @@ If it reports problems, fix the idea itself and run it again. Do not reword a cl
 ## 4. Review and hand over
 Compare each idea with [the rubric](references/rubric.md) and revise anything that would score 0. Do not give the person your scores as if a practitioner had made them.
 
-Show the script's output in full, including its limits. Then name the next step it suggests. The script checks form and known bad wording only. A person still decides whether an idea is true, useful and safe to test.
+Show the script's output in full, including its limits. Then name the next step it suggests. The script checks form and known bad wording only, and misses most bad wording it was not written for. Point the person to the list at the top of the output, and do not tick it for them. A person still decides whether an idea is true, useful and safe to test.

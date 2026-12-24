@@ -75,3 +75,10 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Each proposal names one sign to compare in both arms and the direction it should move. Code rejects a sign that repeats the guardrail or a metric. The change should plausibly move the sign through the reason, but must not guarantee the move. Both arms need the same chance to show it within a fixed window, and missing answers are reported, not counted as a no. Trusted text says that it is proposed, unverified and not proof.
 
 **Consequence.** Teams learn more from wins and losses, but a sign is weak evidence either way. No clear move can come from low power or missing answers. Most signs need a short survey, which adds work and can miss people who do not answer. Code cannot tell whether a sign only tracks the change, so a person must judge that. The scoring set changed, so earlier scoring files no longer match. Nobody had scored it.
+
+## LH-014: Wider text rules, and a person's checklist for what they miss
+**Context.** The rules caught 1 of 40 new bad examples. They missed claimed observations, amounts in words, copied letters from other alphabets, unfair targeting and common deceptive designs.
+
+**Decision.** Add rules for those groups and keep the examples as tests. Measure once with 30 further bad examples that no rule was written for, and keep the misses in `evaluation/text-rule-cases.mjs`. Agent-written drafts start with a list that a person must check.
+
+**Consequence.** All 40 examples are now rejected, but only 2 of the 30 further ones. A word list does not generalize, so passing it must never be shown as approval, and adding more words is not the way to make model output safe. Before a real provider is used, a person or a separately tested classifier must judge each idea. The examples were written by the same author as the rules, so real misses may differ. Some harmless text will be rejected.

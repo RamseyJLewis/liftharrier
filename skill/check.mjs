@@ -2,7 +2,7 @@
 import { constants } from 'node:fs';
 import { lstat, open } from 'node:fs/promises';
 import { DIRECTIONS, PROPOSAL_LIMITS, assembleProposals, describeEvidence, describeFriction, describeReasonCheck, measurementContract, signalRepeats, validateBrief } from './lib/core.mjs';
-import { nearDuplicate, textProblems } from './lib/text-policy.mjs';
+import { PERSON_CHECKS, nearDuplicate, textProblems } from './lib/text-policy.mjs';
 
 const MAX_FILE_BYTES = 32_768;
 const fail = lines => { console.error(['Not accepted:', ...lines.map(l => '- ' + l)].join('\n')); process.exitCode = 1; };
@@ -57,6 +57,8 @@ function render(brief, ideas) {
     'Status: UNREVIEWED. Written by an AI agent and checked for form and known bad wording only.', '',
     '- Suspected friction: ' + describeFriction(brief.friction),
     '- Evidence held by the author: ' + describeEvidence(brief.evidence) + ' (self-reported, not inspected)', '',
+    '## Check each idea yourself first', '', 'The automatic check finds known bad wording and misses most other bad wording. Drop an idea unless all of these are true:', '',
+    ...PERSON_CHECKS.map(c => '- [ ] ' + c), '',
     ...ideas.flatMap(i => [
       '## ' + i.priority.order + '. ' + escape(i.title), '', escape(i.hypothesis), '',
       '- Metrics: ' + i.primaryMetric + ' (primary), ' + i.secondaryMetric + ' (diagnostic)',

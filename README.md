@@ -60,7 +60,7 @@ A template, or later a model, writes only a **proposal**: title, variant, ration
 - **Evidence you already have** and **what is on the page** are your own statements. LiftHarrier does not check them. Ideas that need something you mark as missing are left out.
 - **Measurement plans** are proposed and unverified. Define events, attribution window, assigned population, guardrails and decisions before launch.
 - **Check the reason** names something to compare in both arms, and where it should move. Each one is a proposal that needs an event or a survey you may not have. A move in that direction fits the reason but does not prove it, and no clear move does not disprove it.
-- **Text checks** reject known bad patterns. They do not prove that text is true or useful.
+- **Text checks** reject known bad patterns and miss most others: 28 of 30 new bad examples got through. They do not prove that text is true, fair or useful, so a person must check it.
 
 Drafts use the schema `harrier-ideate-draft/6`.
 

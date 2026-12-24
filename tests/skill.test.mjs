@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { PERSON_CHECKS } from '../demo/text-policy.mjs';
 import { spawnSync } from 'node:child_process';
 import { mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -59,6 +60,9 @@ test('valid proposals give an unreviewed draft that is labeled as agent-written'
   assert.equal(r.status, 0);
   assert.match(r.out, /UNREVIEWED\. Written by an AI agent/);
   assert.match(r.out, /self-reported, not inspected/);
+  assert.match(r.out, /misses most other bad wording/);
+  assert.equal(r.out.match(/^- \[ \] /gm).length, PERSON_CHECKS.length);
+  assert.ok(r.out.indexOf('- [ ] ') < r.out.indexOf('\n## 1. '));
   assert.equal((r.out.match(/^## \d\. /gm) ?? []).length, 3);
   assert.match(r.out, /Lead completion rate \(primary\)/);
   assert.equal((r.out.match(/^- Check the reason: .+ \(expected to (?:rise|fall)\)\. /gm) ?? []).length, 3);

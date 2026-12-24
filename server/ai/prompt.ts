@@ -3,7 +3,7 @@
 import { DIRECTIONS, PROPOSAL_LIMITS, describeElement, validateBrief } from '../../demo/core.mjs';
 import type { Brief, ModelRequest } from './contract.ts';
 
-export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/3';
+export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/4';
 
 const pages: Record<string, string> = { ecommerce: 'an e-commerce product page', saas: 'a SaaS landing page', content: 'a content page' };
 const goals: Record<string, string> = { conversion: 'participant conversion rate', engagement: 'participant engagement rate', lead: 'participant lead completion rate' };
@@ -17,7 +17,7 @@ const system = [
   'Each rationale is one assumption that a test could fail to support. Use "may", "might" or "could" and no numbers.',
   'In reasonSignal, name something to compare in both versions that shows whether the rationale holds, other than the primary metric or the guardrail. The change should plausibly move it through the rationale, but must not be built to guarantee the move. Both versions need the same chance to show it within a fixed time, so never use an event that exists only in the new version. In reasonDirection, say whether it should rise or fall.',
   'In requires, name what a person must confirm exists. In guardrail, name the main harm to monitor.',
-  'Do not predict results, cite studies, promise outcomes, include links or markup, or propose deceptive designs.'
+  'Do not predict results, cite studies or other companies, promise outcomes, include links or markup, or propose designs that are deceptive, unfair to a group of people or lack consent.'
 ].join('\n');
 
 const text = (maxLength: number) => ({ type: 'string', minLength: 1, maxLength });
