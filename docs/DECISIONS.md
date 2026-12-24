@@ -82,3 +82,10 @@ Status of every entry: **Proposed**. Ramsey accepts decisions after independent 
 **Decision.** Add rules for those groups and keep the examples as tests. Measure once with 30 further bad examples that no rule was written for, and keep the misses in `evaluation/text-rule-cases.mjs`. Agent-written drafts start with a list that a person must check.
 
 **Consequence.** All 40 examples are now rejected, but only 2 of the 30 further ones. A word list does not generalize, so passing it must never be shown as approval, and adding more words is not the way to make model output safe. Before a real provider is used, a person or a separately tested classifier must judge each idea. The examples were written by the same author as the rules, so real misses may differ. Some harmless text will be rejected.
+
+## LH-015: An operator command to stop and resume AI calls
+**Context.** The shared stop survived restarts, but nobody could trip or clear it without editing the database, and clearing it would have erased the reason.
+
+**Decision.** Add a local command with status, stop and clear. Keep stops and clearings as a history that cannot be edited. Clearing needs the number of the newest stop and a written note. The gateway gets no way to clear.
+
+**Consequence.** An operator can act quickly and leaves a record. Anyone with the server account can use it, and the note does not identify the person. The file layout is now version 3, and older files are refused. None is in use.

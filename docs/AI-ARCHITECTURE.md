@@ -23,6 +23,7 @@ flowchart LR
 | `server/ai/stop.ts` | Records an automatic stop | A shared stop flag |
 | `server/ai/gateway.ts` | Runs one call and checks the output | An approved provider |
 | `server/ai/sqlite-limits.ts` | Quota, budget and automatic stop in one file | Enough for one machine only |
+| `scripts/ai-limits.mjs` | Shows spending, stops calls and clears a stop | Needs sign-in and roles if it becomes a page |
 
 ## Cost controls
 1. The worst case is reserved first: every input byte counted as a token, a fixed allowance, and the maximum output. The call is refused if it would pass the call, person, day or month limit.
@@ -51,6 +52,16 @@ These are application controls. A bug or a second instance could still overspend
 **File safety.** The file, its `-wal`, `-shm` and `-journal` side files and every folder above it are checked when the file is opened. The file must be a regular file with one name, owned by this account and closed to everyone else (mode 0600). Its folder must belong to this account, and others must not be able to replace any folder above it. Links, other file contents and platforms without file owners are refused. An unsafe file is not repaired, because its contents may already have been changed. Anyone with this account or administrator rights can still change the file.
 
 **Stopping several processes.** Before each call, the gateway asks the stop switch for a permit. Permits and stops need the same write lock, so they happen in one order for every process. Once `trip` returns, no process gets a new permit. A call that was permitted earlier may still go out, and a process that was paused right after its permit may send it late. The stop cannot recall these calls. The `permitted` column shows which calls they could be. The `isEnabled` setting has no such order between processes, so an operator who needs to stop all of them should trip the shared stop.
+
+**Operator command.** `scripts/ai-limits.mjs` works on one existing limits file and contacts nothing. Run it on the server, with the account that owns the file.
+
+| Command | Effect |
+|---|---|
+| `status <file>` | Shows spending for the current UTC day and month, permitted calls without a recorded cost, and the last 20 stops and clearings |
+| `stop <file>` | Stops every process that uses the file. It waits up to 5 seconds if the file is busy, and reports failure if it could not stop |
+| `clear <file> <number> "<note>"` | Allows calls again. Needs the number of the newest stop and a one-line note of what was found and fixed |
+
+A second cause that arrives during a stop is recorded too, and changes the number, so nobody can clear a cause they have not seen. Triggers prevent changes to this history. The gateway can stop but has no function to clear. Running gateways continue after a clearing, unless one has an unsaved stop of its own or finds the same problem again. The note is not proof of who wrote it, and keys or personal data do not belong in it. If the file itself is broken, use the `isEnabled` setting or end the processes.
 
 It works on one machine with a local disk, not on a network drive or across servers. AWS functions would need a store such as DynamoDB. The permit is synchronous today, so that also needs a small interface change and a new check after the wait. The first tests in `tests/limit-stores.test.mjs` define what any store must do. Node marks its SQLite module as experimental in some versions, so check its status before production use.
 

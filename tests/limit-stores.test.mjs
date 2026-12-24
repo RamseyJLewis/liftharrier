@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
-import { chmod, link, mkdir, mkdtemp, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { chmod, link, mkdir, mkdtemp, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -10,7 +10,7 @@ import { createMemoryLedger } from '../server/ai/budget.ts';
 import { createGateway } from '../server/ai/gateway.ts';
 import { createMockProvider } from '../server/ai/mock-providers.ts';
 import { createMemoryQuota } from '../server/ai/quota.ts';
-import { openSqliteLimits } from '../server/ai/sqlite-limits.ts';
+import { openOperatorLimits, openSqliteLimits } from '../server/ai/sqlite-limits.ts';
 
 const at = Date.UTC(2026, 11, 23, 12), day = 86_400_000;
 const budget = { principalDailyMicros: 10, dailyMicros: 15, monthlyMicros: 25 }, quota = { userLimit: 2, globalLimit: 3, principalLimit: 2 };
@@ -85,7 +85,7 @@ for (const [kind, make] of Object.entries(kinds)) {
 }
 
 const script = (path, body) =>
-  `import { openSqliteLimits } from ${JSON.stringify(new URL('../server/ai/sqlite-limits.ts', import.meta.url).href)};
+  `import { openOperatorLimits, openSqliteLimits } from ${JSON.stringify(new URL('../server/ai/sqlite-limits.ts', import.meta.url).href)};
    const store = openSqliteLimits({ path: ${JSON.stringify(path)}, budget: { principalDailyMicros: 1000, dailyMicros: 20, monthlyMicros: 1000 }, quota: { userLimit: 100, globalLimit: 12, principalLimit: 100 } });
    ${body}`;
 const child = (path, body) => spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', script(path, body)], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -206,12 +206,12 @@ test('the limits file and its side files are private, and an unsafe file or fold
 });
 
 test('a file with other contents is refused and left alone', async () => {
-  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 1', 'PRAGMA user_version = 3']) {
+  for (const setup of ['CREATE TABLE other (x)', 'CREATE TABLE reservation (id TEXT)', 'PRAGMA user_version = 2', 'PRAGMA user_version = 4']) {
     const path = newPath(), db = new DatabaseSync(path);
     db.exec(setup); db.close(); await chmod(path, 0o600);
     assert.throws(() => openSqliteLimits({ path, budget, quota }), /UNSUPPORTED_LIMITS_FILE/);
     const after = new DatabaseSync(path);
-    assert.equal(after.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE name = 'stop'").get().n, 0);
+    assert.equal(after.prepare("SELECT COUNT(*) AS n FROM sqlite_schema WHERE name = 'stop_event'").get().n, 0);
     after.close();
   }
 });
@@ -279,4 +279,72 @@ test('while processes race, no permit is asked for and granted after a stop has 
     assert.ok(result.granted > 0 && result.refused === 3, JSON.stringify(result));
     assert.ok(BigInt(result.lastGranted) < stopped);
   }
+});
+
+const cli = (...args) => { const r = spawnSync(process.execPath, ['--no-warnings', 'scripts/ai-limits.mjs', ...args], { encoding: 'utf8', timeout: 20_000 }); return { code: r.status, out: r.stdout, err: r.stderr }; };
+
+test('operator: sees spending, stops every process, and clears only the newest stop with a note', async () => {
+  const path = newPath(), now = Date.now(), store = open({ path, budget: { principalDailyMicros: 9_000_000, dailyMicros: 9_000_000, monthlyMicros: 9_000_000 } });
+  const reserve = (micros, principal = 'secret-caller') => store.ledger.reserve({ principal, micros, at: now });
+  const done = await reserve(2_000_000), lost = await reserve(1_500_000), waiting = await reserve(0);
+  store.stop.permit(done); store.stop.permit(lost);
+  await store.ledger.settle(done, 1_000_001);
+  let r = cli('status', path);
+  assert.equal(r.code, 0, r.err);
+  for (const text of [/not stopped by this file/, /\$2\.500001 charged, 2 calls permitted/, /Calls without a recorded cost: 1, charged at the full estimate of \$1\.500000/]) assert.match(r.out, text);
+  assert.doesNotMatch(r.out, /secret-caller/);
+  assert.match(cli('clear', path, '1', 'nothing to clear here').err, /not stopped/);
+
+  r = cli('stop', path);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /AI calls: STOPPED/);
+  assert.equal(store.stop.permit(waiting), false);
+  // Another cause arrives after the person looked. It must not be cleared unseen.
+  store.stop.trip('COST_NOT_RECORDED'); store.stop.trip('COST_NOT_RECORDED'); store.stop.trip('OPERATOR');
+  r = cli('clear', path, '1', 'I stopped it by mistake');
+  assert.equal(r.code, 1);
+  assert.match(r.err, /not the number of the newest stop/);
+  assert.equal(store.stop.isTripped(), true);
+  assert.match(cli('status', path).out, /  2  .+ stopped: COST_NOT_RECORDED\n  1  .+ stopped: OPERATOR/);
+  for (const note of ['', 'short', 'two\nlines of text', ' outer space here', 'x'.repeat(301), 'hidden \u202e text here']) assert.equal(cli('clear', path, '2', note).code, 1);
+  r = cli('clear', path, '2', 'Disk was full. Freed space and checked the bill.');
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /  3  .+ cleared: Disk was full\. Freed space and checked the bill\./);
+  assert.equal(store.stop.permit(waiting), true);
+  // The same reason can stop calls again, and the history cannot be edited.
+  store.stop.trip('COST_NOT_RECORDED');
+  assert.equal(store.stop.isTripped(), true);
+  const raw = new DatabaseSync(path);
+  for (const sql of ['DELETE FROM stop_event', "UPDATE stop_event SET kind = 'cleared'"]) assert.throws(() => raw.exec(sql), /STOP_EVENT_FIXED/);
+  raw.close();
+  for (const gate of [store, store.stop]) assert.ok(!('clear' in gate));
+});
+
+test('operator: a wrong path, file or command never looks like a stop and changes nothing', async () => {
+  const missing = newPath();
+  assert.match(cli('stop', missing).err, /no limits file .* Nothing was created/);
+  await assert.rejects(stat(missing), { code: 'ENOENT' });
+  const foreign = newPath(), made = new DatabaseSync(foreign);
+  made.exec('CREATE TABLE other (x)'); made.close(); await chmod(foreign, 0o600);
+  const before = await readFile(foreign);
+  assert.match(cli('stop', foreign).err, /not a limits file/);
+  assert.deepEqual(await readFile(foreign), before);
+  const text = newPath(); await writeFile(text, 'plain text, not a database', { mode: 0o600 });
+  assert.match(cli('stop', text).err, /Do not assume that anything was stopped/);
+  const loose = newPath(); open({ path: loose }).close(); await chmod(loose, 0o644);
+  assert.match(cli('stop', loose).err, /can be changed by another account/);
+  for (const args of [[], ['status'], ['stop', loose, 'extra'], ['clear', loose, 'one', 'a long enough note'], ['clear', loose, '1'], ['resume', loose]]) {
+    const r = cli(...args); assert.equal(r.code, 1); assert.match(r.err, /^Usage/); assert.equal(r.out, '');
+  }
+});
+
+test('operator: a stop waits for a busy file instead of failing', async () => {
+  const path = newPath(), store = open({ path });
+  const script = "import { DatabaseSync } from 'node:sqlite'; const d = new DatabaseSync(process.argv[1]); d.exec('BEGIN IMMEDIATE'); console.log('held'); setTimeout(() => { d.exec('COMMIT'); d.close(); }, 1000);";
+  const holder = spawn(process.execPath, ['--no-warnings', '--input-type=module', '-e', script, path]);
+  await once(holder.stdout, 'data');
+  const operator = openOperatorLimits(path);
+  operator.stop(); operator.close();
+  assert.equal(store.stop.isTripped(), true);
+  if (holder.exitCode === null) await once(holder, 'exit');
 });
