@@ -97,3 +97,9 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] Main journeys of the preview and the scoring page run in Firefox and Safari in CI.
 - [x] [Readiness page with a moderator checklist](docs/PRIVATE-BETA.md) and separate [tester tasks](docs/BETA-TESTER-TASKS.md), checked against the code.
 - [ ] The open gates on that page. They need people and Ramsey's decisions.
+
+## Sprint 18: individual experiment briefs
+- [x] Export one selected template hypothesis from its card as a standalone Markdown brief. Retains the full proposed measurement contract, evidence limitations, action, and unreviewed practitioner checklist; the full review packet and JSON export are unchanged.
+- [x] Validate the entire original draft before selecting any idea. Test all 81 selections across the 27 synthetic briefs, the one-idea case, invalid IDs and tampering outside the selected idea.
+- [x] Local Node 24: 103 tests passed; allowlisted preview packaging succeeded.
+- [ ] Verify the added download and invalidation checks in Chrome, Firefox and Safari; practitioner review still pending. No provider calls, page capture, new dependencies or deployment.

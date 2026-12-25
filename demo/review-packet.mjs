@@ -4,12 +4,22 @@ import {RUBRIC,RUBRIC_VERSION} from './rubric.mjs';
 export {RUBRIC,RUBRIC_VERSION};
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
 export function reviewPacket(draft){
- const {brief,ideas,measurement}=validateLocalDraft(draft);
+ return formatPacket(validateLocalDraft(draft));
+}
+// Always validate the complete original draft before selecting an idea.
+export function experimentBrief(draft,ideaId){
+ const validated=validateLocalDraft(draft);
+ const selected=validated.ideas.find(idea=>idea.id===ideaId);
+ if(!selected) throw Error('INVALID_IDEA');
+ return formatPacket({...validated,ideas:[selected]},validated.ideas.length);
+}
+function formatPacket({brief,ideas,measurement},originalCount=null){
  return [
- '# LiftHarrier — Experiment review packet',
+ originalCount===null?'# LiftHarrier — Experiment review packet':'# LiftHarrier — Experiment brief',
  '',
  'Status: UNREVIEWED — synthetic template hypotheses, not AI-generated or measured results.',
  'Rubric: '+RUBRIC_VERSION,
+ ...(originalCount===null?[]:['Selected idea '+ideas[0].priority.order+' of '+originalCount+'; order is estimated effort, not expected impact.']),
  '',
  '## Synthetic brief',
  '- Page type: '+md(brief.context),

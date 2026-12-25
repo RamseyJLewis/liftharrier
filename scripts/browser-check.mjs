@@ -14,16 +14,22 @@ await runBrowserChecks(async b=>{
  await b.click('#generate');assert.equal(await b.count('#ideas article'),3);assert.match(await b.read('#status'),/no AI call/);
  const draft=JSON.parse(await b.download('#export','liftharrier-draft.json'));assert.equal(draft.schema,'harrier-ideate-draft/6');assert.equal(draft.mode,'offline-template');assert.equal(draft.ideas.length,3);assert.equal(draft.measurement.status,'proposed-unverified');assert.match(draft.measurement.denominator,/randomized participants/);assert.equal(await b.hidden('#measurementPlan'),false);
  const packet=await b.download('#exportReview','liftharrier-review.md');assert.match(packet,/UNREVIEWED/);assert.match(packet,/Proposed measurement contract/);assert.equal((packet.match(/- \[ \]/g)||[]).length,18);
+ assert.equal(await b.count('#ideas article .idea-export'),3);
+ const brief=await b.download('#ideas article:nth-child(2) .idea-export','liftharrier-experiment-brief.md');
+ assert.match(brief,/^# LiftHarrier — Experiment brief/);
+ assert.match(brief,/Selected idea 2 of 3/);assert.match(brief,/Status: UNREVIEWED/);
+ assert.equal((brief.match(/- \[ \]/g)||[]).length,6);
+ for(const [i,idea] of draft.ideas.entries())assert.equal(brief.includes('\n## '+idea.title+'\n'),i===1);
  assert.equal(draft.ideas[0].attribution.evidence.level,'none');assert.match(await b.read('#ideas'),/Collect authorized evidence/);assert.equal((await b.read('#ideas')).match(/\(expected to (?:rise|fall)\)/g).length,3);
- await b.set('#evidence','analytics');assert.equal(await b.disabled('#approved'),true);assert.equal(await b.count('#ideas article'),0);
+ await b.set('#evidence','analytics');assert.equal(await b.disabled('#approved'),true);assert.equal(await b.count('#ideas article'),0);assert.equal(await b.count('#ideas .idea-export'),0);
  await b.set('#goal','lead');assert.equal(await b.disabled('#approved'),true);assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);assert.equal(await b.disabled('#exportReview'),true);assert.equal(await b.count('#ideas article'),0);assert.equal(await b.hidden('#measurementPlan'),true);
  await b.click('#preview');await b.click('#approved');await b.click('#generate');assert.match(await b.read('#ideas'),/Lead completion rate/);assert.match(await b.read('#ideas'),/analytics show where/);assert.match(await b.read('#measurementFields'),/successful lead submission/);await b.click('#measurementPlan summary');assert.equal(await b.evaluate('return document.querySelector("#measurementPlan").open'),true);
  await b.accessible('results, desktop');await b.screenshot('ideate-desktop');await b.evaluate('document.querySelector("#measurementPlan").scrollIntoView({block:"center"})');await b.screenshot('ideate-detail');await b.evaluate('document.querySelector("#ideas").scrollIntoView({block:"start"})');await b.screenshot('ideate-cards');await b.viewport(390,844,true);await b.layout(390);await b.accessible('results, mobile');await b.viewport(320,844,true);await b.layout(320);await b.accessible('results, 320 px');await b.viewport(390,844,true);await b.screenshot('ideate-mobile');await b.evaluate('document.querySelector("#ideas").scrollIntoView({block:"start"})');await b.screenshot('ideate-cards-mobile');
- await b.click('#approved');assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);
+ await b.click('#approved');assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);assert.equal(await b.count('#ideas .idea-export'),0);
  // Page elements change with the brief, rule ideas out, and can rule out every idea.
  await b.viewport(1280,900);await b.set('#context','content');await b.set('#goal','lead');await b.set('#friction','effort');
  assert.equal(await b.count('#elementFields select'),1);await b.set('#element-form','absent');
- await b.click('#preview');await b.click('#approved');await b.click('#generate');assert.equal(await b.count('#ideas article'),1);assert.match(await b.read('#status'),/1 template hypothesis .*2 templates were left out/);await b.accessible('one idea');await b.screenshot('ideate-elements');
+ await b.click('#preview');await b.click('#approved');await b.click('#generate');assert.equal(await b.count('#ideas article'),1);assert.equal(await b.count('#ideas .idea-export'),1);assert.match(await b.read('#status'),/1 template hypothesis .*2 templates were left out/);await b.accessible('one idea');await b.screenshot('ideate-elements');
  await b.set('#goal','engagement');await b.set('#friction','trust');assert.equal(await b.count('#elementFields select'),2);
  for(const id of ['authorship','commercial'])await b.set('#element-'+id,'absent');
  await b.click('#preview');await b.click('#approved');await b.click('#generate');assert.equal(await b.count('#ideas article'),0);assert.match(await b.read('#status'),/No template fits/);assert.equal(await b.disabled('#export'),true);

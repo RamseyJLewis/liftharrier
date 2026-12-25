@@ -14,7 +14,7 @@ This is a development preview. It writes **template-based drafts** from a short 
 
 | Part | Status |
 |---|---|
-| Hypothesis drafts, JSON export and Markdown review packet | Works locally in the browser |
+| Hypothesis drafts, JSON export, Markdown review packet and individual experiment briefs | Works locally in the browser |
 | Offline scoring page for experiment practitioners | Works locally. Nobody has scored the ideas yet |
 | AI gateway with budgets, limits and an emergency stop | Tested with mocks. Paid providers are rejected in code |
 | Skill for coding agents | Draft. Not installed or published |
@@ -41,7 +41,7 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory dist-preview
 
 Open `http://127.0.0.1:8000/`. Serve only `dist-preview`, never the repository root, because the root holds the legacy scripts.
 
-Choose a brief, preview exactly what it contains, approve it, then generate up to three drafts. Any change to the brief clears the approval and the drafts.
+Choose a brief, preview exactly what it contains, approve it, then generate up to three drafts. Export a single hypothesis as an experiment brief, or download the full review packet. Both retain the unverified measurement contract and practitioner checklist. Any change to the brief clears the approval and the drafts.
 
 ### Checks
 

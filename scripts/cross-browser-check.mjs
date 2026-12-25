@@ -161,7 +161,7 @@ try {
     assert.deepEqual(seen.filter(name => !own(name) && !name.startsWith('blob:' + url)), [], page + ' request log');
   };
 
-  // The preview: brief, approval, drafts and both exports.
+  // The preview: brief, approval, drafts and all three exports.
   await command('POST', session + '/url', { url });
   // A driver can report the page as loaded before the script has run. The script draws these choices.
   await until(async () => await count('#elementFields select') > 0, 'The preview script did not start');
@@ -180,9 +180,14 @@ try {
   assert.match(await text('#status'), /no AI call/);
   assert.equal(JSON.parse(await download('#export', 'liftharrier-draft.json')).mode, 'offline-template');
   assert.match(await download('#exportReview', 'liftharrier-review.md'), /UNREVIEWED/);
+  const brief = await download('#ideas article:nth-child(2) .idea-export', 'liftharrier-experiment-brief.md');
+  assert.match(brief, /^# LiftHarrier — Experiment brief/);
+  assert.match(brief, /Selected idea 2 of 3; /);
+  assert.match(brief, /Status: UNREVIEWED/);
+  assert.equal((brief.match(/- \[ \]/g) || []).length, RUBRIC.length);
   await capture('preview'); await narrow('preview');
   await choose('#goal', 'lead');
-  assert.equal(await count('#ideas article'), 0); assert.equal(await disabled('#export'), true);
+  assert.equal(await count('#ideas article'), 0); assert.equal(await count('#ideas .idea-export'), 0); assert.equal(await disabled('#export'), true);
   await ownRequestsOnly('Preview', new Set(['', ...files.map(f => f.name)]));
 
   // The scoring page: score one idea, save it, start again and continue from the file.
@@ -212,7 +217,7 @@ try {
     await command('POST', session + '/url', { url: url + 'control.html' });
     await until(async () => requests.includes('http://outside.invalid/control.png'), 'The request log missed an outside request');
   }
-  console.log(`${browser} ${created.capabilities.browserVersion}: drafts, both exports, scoring, saving, continuing and narrow layout passed.${browser === 'safari' ? ' Not checked: choosing a real file, and the browser\'s own request log.' : ' The request log held only own files, and showed the outside control request.'}`);
+  console.log(`${browser} ${created.capabilities.browserVersion}: drafts, all three exports, scoring, saving, continuing and narrow layout passed.${browser === 'safari' ? ' Not checked: choosing a real file, and the browser\'s own request log.' : ' The request log held only own files, and showed the outside control request.'}`);
 } finally {
   socket?.close();
   if (session) await command('DELETE', session).catch(() => {});
