@@ -1,5 +1,13 @@
 # LiftHarrier — build roadmap
 
+## Product direction — December 25, 2026
+
+Template-based hypotheses, measurement plans and review packets are intended to remain free without an account.
+
+Deliver polished templates first while building the complete controlled AI path: a real provider adapter in a disabled-by-default configuration, versioned prompts, strict proposal/output validation, frozen evaluation and independent review; production identity, entitlement checks, persistence/reporting, durable atomic worst-case-cost reservations, per-account/global quotas, reconciliation, error isolation, timeout and emergency stop. Paid execution remains disabled pending explicit founder approval plus every provider, cost, quality and privacy gate.
+
+Maintain separate public, invited-member and private founder access. Invited users never acquire administrator privileges. Use server-side identity, role, explicit entitlements, operation scope, ownership and fail-closed gating for future advanced requests; no disabling UI controls as a security mechanism. Founder use is also subject to all feature-specific approvals, configurable quotas and hard spending ceilings. No subscription, payment processing or pricing tiers. Only the allowlisted browser package can become public after exact-build review. Real provider execution, persistence, hosted authentication and spending require separate security review and approval.
+
 ## Current state
 Legacy `ab-test-scanner.js` is a console-injected DOM analyzer and direct browser OpenAI requester. Preserve it for history, but do not use it with client/real pages or keys. The new `demo/` is an offline, deterministic prototype using synthetic/predefined selections and local JSON export. It is not AI-generated output or a secure webpage scanner.
 

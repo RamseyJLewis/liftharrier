@@ -1,6 +1,12 @@
 # LiftHarrier AI architecture
 Status: **Proposed. Mock only.** No provider is connected, no key exists and no network call is made. Nothing here is deployed.
 
+## Founder Mode and access direction (December 25, 2026)
+
+The public tool stays template-based and account-free. Invited users can only run AI with an active individually approved feature grant, current verified server-side identity, approved input, per-user/global quota and atomic hard spend reservation. Ramsey's separately provisioned Founder role permits enabled capabilities and audited configuration, not a bypass of the same provider, validation, scope, budget or stop checks. No admin grants to invitees.
+
+Continue toward production-quality providers and persistence, not a permanent mock. Implement a versioned provider adapter and prompt contract behind a default-off activation flag with no bundled keys or public endpoint; deterministic mock transport and contract tests are mandatory before independent review. Evaluate output quality, adversarial inputs, structure, token/time bounds and human usefulness. Reconcile actual cost to a durable reservation ledger, enforce configurable limits within approved ceilings, stop on unknown cost or unavailable policy/store, and re-check access immediately before dispatch. Record minimal cost metadata without raw user inputs. No paid provider call or production deployment is authorized by the direction.
+
 ```mermaid
 flowchart LR
   A[Approved brief<br/>fixed choices only] --> B[Request boundary<br/>identity, size, quota, time]
