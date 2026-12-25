@@ -40,3 +40,5 @@ details pre{margin-top:10px}
 #elementFields{display:grid;gap:12px;margin-top:12px}
 
 .tagline{margin-top:14px;font-size:1.2rem;color:var(--ice)}
+
+.founder-access{margin-top:24px}.founder-access a{color:var(--ice);text-decoration:underline;text-underline-offset:3px}.founder-access a:focus-visible{outline:2px solid currentColor;outline-offset:4px}

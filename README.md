@@ -23,6 +23,14 @@ This is a development preview. It writes **template-based drafts** from a short 
 ### Legacy prototype
 The original browser-console scripts (`ab-test-scanner*`, formerly LiftLab.Ideate) collect page information and call OpenAI directly. They remain for history only. **Do not inject them into real pages, enter API keys or transmit client information.** The preview does not use them.
 
+## Free-first access and Founder Mode
+
+Template-based hypotheses, measurement plans and review packets are intended to remain free without an account.
+
+Continue full AI development: provider adapters, prompt architecture, structured outputs, adversarial and practitioner evaluation, persistent authenticated work, atomic configurable usage and spend budgets, cost monitoring, and emergency stop. Only enabled, security-approved advanced capabilities may be used by invited accounts and Ramsey's separate private Founder Mode; invitees never administer the service. No paid provider is enabled.
+
+[Request Founder Access](https://ramseyjlewis.com/contact/) to contact Ramsey directly about advanced access. Requests are not sign-up, payment or administrative privileges. Existing preview access and release gates stay unchanged; no paid service, public access change or production deployment is authorized.
+
 ## Tech stack
 
 - **App:** HTML, CSS and native JavaScript modules. No framework and no runtime packages.
