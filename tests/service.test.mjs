@@ -94,7 +94,7 @@ test('a permission check or count that never answers frees its slot at the deadl
  for (const stuck of ['first check','second check','quota','lookups']) {
   let calls=0,checks=0,hang=true;const release=[];
   const never=()=>new Promise(r=>{release.push(()=>r(true));});
-  const handle=service({timeoutMs:20,concurrentLimit:1,mock:b=>{calls++;return templateProposals(b);},
+  const handle=service({timeoutMs:20,concurrentLimit:1,openCallsPerPrincipal:2,mock:b=>{calls++;return templateProposals(b);},
    authorize:()=>{checks++;return hang&&((stuck==='first check'&&checks===1)||(stuck==='second check'&&checks===2))?never():true;},
    quota:{take:()=>hang&&stuck==='quota'?never():Promise.resolve(true)},
    lookups:{take:()=>hang&&stuck==='lookups'?never():Promise.resolve(true)}});
@@ -132,4 +132,44 @@ test('a remote draft says that nobody checked its text against the limit or the 
  const draft=await (await service({mock:()=>proposals})(request(JSON.stringify(approveBrief(previewBrief(brief),true))))).json();
  assert.equal(draft.ideas.length,3);assert.ok(draft.ideas.every(i=>i.scopeCheck.status==='unverified-needs-human-review'));
  assert.equal(draft.context.problemFit.status,'not-assessed');
+});
+// A dependency that never answers until it is released, counting the calls that are still open.
+function hanging(answer=true){
+ let hang=true,open=0,started=0,peak=0;const waiting=[];
+ return {call:()=>{started++;if(!hang)return Promise.resolve(answer);open++;peak=Math.max(peak,open);return new Promise(r=>waiting.push(()=>{open--;r(answer);}));},
+  stats:()=>({started,open,peak}),one:()=>waiting.shift()(),recover:()=>{hang=false;while(waiting.length)waiting.shift()();}};
+}
+const wiring=(kind,dependency)=>kind==='authorize'?{authorize:dependency.call}:{[kind]:{take:dependency.call}};
+const tick=()=>new Promise(r=>setImmediate(r));
+test('a dependency that never answers gets a fixed number of calls, however many requests arrive', async () => {
+ for(const kind of ['lookups','authorize','quota']){
+  const stuck=hanging();let drafts=0;
+  const handle=service({timeoutMs:5,authenticate:r=>r.headers.get('authorization')?.slice(-1)??null,concurrentLimit:1,userLimit:100,globalLimit:100,...wiring(kind,stuck),mock:b=>{drafts++;return templateProposals(b);}});
+  // One person can hold one open call here, and all people together four.
+  await code(await handle(request(undefined,'fixture-a')),504,'TIMEOUT');
+  for(let i=0;i<8;i++)await code(await handle(request(undefined,'fixture-a')),503,'BUSY');
+  assert.deepEqual(stuck.stats(),{started:1,open:1,peak:1},kind);
+  for(const who of ['b','c','d'])await code(await handle(request(undefined,'fixture-'+who)),504,'TIMEOUT');
+  for(const who of ['e','f','a','b'])await code(await handle(request(undefined,'fixture-'+who)),503,'BUSY');
+  assert.deepEqual(stuck.stats(),{started:4,open:4,peak:4},kind);assert.equal(drafts,0);
+  // One settled call makes room for exactly one more.
+  stuck.one();await tick();
+  await code(await handle(request(undefined,'fixture-e')),504,'TIMEOUT');await code(await handle(request(undefined,'fixture-f')),503,'BUSY');
+  assert.deepEqual(stuck.stats(),{started:5,open:4,peak:4},kind);
+  // Late answers start no draft, and service returns for everyone.
+  stuck.recover();await tick();assert.equal(drafts,0,kind);
+  for(const who of ['a','b','c','d','e'])assert.equal((await handle(request(undefined,'fixture-'+who))).status,200,kind);
+  assert.equal(drafts,5);
+ }
+});
+test('an open call that fails late also makes room again', async () => {
+ let fail,calls=0;const handle=service({timeoutMs:5,concurrentLimit:1,authorize:()=>++calls===1?new Promise((_,r)=>{fail=r;}):true});
+ await code(await handle(request()),504,'TIMEOUT');await code(await handle(request()),503,'BUSY');
+ fail(Error('private'));await tick();assert.equal((await handle(request())).status,200);
+});
+test('the limit on open calls does not refuse requests that run at the same time', async () => {
+ const slow=()=>new Promise(r=>setTimeout(()=>r(true),5));
+ const handle=service({concurrentLimit:10,userLimit:100,globalLimit:100,authorize:slow,quota:{take:slow},lookups:{take:slow}});
+ for(const r of await Promise.all(Array.from({length:10},()=>handle(request()))))assert.equal(r.status,200);
+ for(const bad of [{openCallLimit:0},{openCallLimit:41},{openCallLimit:2,openCallsPerPrincipal:3}])assert.throws(()=>service(bad));
 });

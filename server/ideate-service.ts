@@ -14,15 +14,19 @@ type Config = {
   // Pass createGateway(...) here to use a mock provider with budget and output checks.
   mock?: (brief: Brief, signal: AbortSignal, principal: string) => unknown | Promise<unknown>;
   quota?: QuotaStore;
-  // Permission lookups per person and in total, counted before the lookup and apart from the quota,
+  // Requests that may look up a permission, per person and in total, counted before the lookup and apart from
+  // the quota. One request looks up twice at most: before the body is read and before the draft is written.
   // so a refused account cannot cause unlimited work and does not use up anyone's drafts.
-  // By default four times the draft limits, so a permitted account meets the draft limit first.
+  // By default four times the draft limits, but never above what the counter allows (100 per person, 1000 in total).
   lookups?: QuotaStore;
   now?: () => number;
   timeoutMs?: number;
   userLimit?: number;
   globalLimit?: number;
   concurrentLimit?: number;
+  // Unsettled calls to the counters and the permission check, in total and per person.
+  openCallLimit?: number;
+  openCallsPerPrincipal?: number;
   principalLimit?: number;
 };
 const errors = {
@@ -75,19 +79,31 @@ const gatewayErrors: Record<GatewayError['code'], ErrorCode> = {
   DISABLED: 'DISABLED', FORBIDDEN: 'FORBIDDEN', BUDGET_EXCEEDED: 'BUDGET_EXCEEDED', TIMEOUT: 'TIMEOUT',
   PROVIDER_FAILED: 'MOCK_FAILED', PROVIDER_REFUSED: 'MOCK_FAILED', INVALID_OUTPUT: 'INVALID_MOCK_OUTPUT'
 };
-// Waits for a check or a count, but not past the deadline. An answer that comes later is ignored, and
-// nothing was started for it, so the slot can be freed. A draft that is being written is different: see below.
-const LATE = Symbol('late');
-async function inTime<T>(work: Promise<T>, signal: AbortSignal): Promise<T | typeof LATE> {
-  work.catch(() => {}); // A late failure must not become an unhandled rejection.
-  if (signal.aborted) return LATE;
-  let stop = () => {};
-  const aborted = new Promise<typeof LATE>(resolve => { stop = () => resolve(LATE); signal.addEventListener('abort', stop, { once: true }); });
-  try { return await Promise.race([work, aborted]); } finally { signal.removeEventListener('abort', stop); }
+// Runs lookups, permission checks and quota counts. The caller waits only until the deadline, but a call that
+// has started counts as open until it really settles, however long that takes. When too many are open, no new
+// one starts. So a dependency that hangs gets a fixed number of calls and not one more for each request.
+const LATE = Symbol('late'), FULL = Symbol('full');
+function createOpenCalls(limit: number, perPrincipal: number) {
+  const open = new Map<string, number>();
+  let total = 0;
+  return async function call<T>(principal: string, signal: AbortSignal, start: () => Promise<T>): Promise<T | typeof LATE | typeof FULL> {
+    if (signal.aborted) return LATE;
+    const own = open.get(principal) ?? 0;
+    if (total >= limit || own >= perPrincipal) return FULL;
+    total++; open.set(principal, own + 1);
+    const close = () => { total--; const left = open.get(principal)! - 1; if (left) open.set(principal, left); else open.delete(principal); };
+    // An async wrapper turns a direct throw into a rejection. A late failure is handled here.
+    const work = (async () => start())();
+    work.then(close, close);
+    let stop = () => {};
+    const aborted = new Promise<typeof LATE>(resolve => { stop = () => resolve(LATE); signal.addEventListener('abort', stop, { once: true }); });
+    try { return await Promise.race([work, aborted]); } finally { signal.removeEventListener('abort', stop); }
+  };
 }
-export function createMockService({authenticate,authorize,mock=templateProposals,now=Date.now,timeoutMs=2000,userLimit=5,globalLimit=30,concurrentLimit=2,principalLimit=100,quota=createMemoryQuota({userLimit,globalLimit,principalLimit}),lookups=createMemoryQuota({userLimit:Math.min(100,userLimit*4),globalLimit:Math.min(1000,globalLimit*4),principalLimit:Math.min(1000,principalLimit*10)})}: Config) {
+export function createMockService({authenticate,authorize,mock=templateProposals,now=Date.now,timeoutMs=2000,userLimit=5,globalLimit=30,concurrentLimit=2,openCallLimit=concurrentLimit*4,openCallsPerPrincipal=concurrentLimit,principalLimit=100,quota=createMemoryQuota({userLimit,globalLimit,principalLimit}),lookups=createMemoryQuota({userLimit:Math.min(100,userLimit*4),globalLimit:Math.min(1000,globalLimit*4),principalLimit:Math.min(1000,principalLimit*10)})}: Config) {
   if (typeof authenticate !== 'function' || typeof authorize !== 'function' || typeof mock !== 'function' || typeof now !== 'function' || typeof quota?.take !== 'function' || typeof lookups?.take !== 'function') throw Error('INVALID_SERVICE_CONFIG');
-  boundedInt(timeoutMs, 1, 10000); boundedInt(concurrentLimit, 1, 10);
+  boundedInt(timeoutMs, 1, 10000); boundedInt(concurrentLimit, 1, 10); boundedInt(openCallLimit, 1, 40); boundedInt(openCallsPerPrincipal, 1, openCallLimit);
+  const call = createOpenCalls(openCallLimit, openCallsPerPrincipal);
   let active = 0;
   return async function handle(request: Request): Promise<Response> {
     if (request.method !== 'POST') return invalid('METHOD_NOT_ALLOWED');
@@ -105,31 +121,24 @@ export function createMockService({authenticate,authorize,mock=templateProposals
     let timer: ReturnType<typeof setTimeout>;
     const work = (async () => {
       const { signal } = controller;
-      // Counts first. An async wrapper turns a store that throws directly into a rejection.
-      const count = async (store: QuotaStore) => store.take(principal,timestamp);
-      const permitted = () => inTime(authorized(authorize, principal), signal);
-      try {
-        const counted = await inTime(count(lookups), signal);
-        if (counted === LATE) return invalid('TIMEOUT');
-        if (counted !== true) return invalid('RATE_LIMITED');
-      } catch { return invalid('BUSY'); }
-      const first = await permitted();
-      if (first === LATE || signal.aborted) return invalid('TIMEOUT');
-      if (!first) return invalid('FORBIDDEN');
-      try {
-        const counted = await inTime(count(quota), signal);
-        if (counted === LATE) return invalid('TIMEOUT');
-        if (counted !== true) return invalid('RATE_LIMITED');
-      } catch { return invalid('BUSY'); }
-      if (signal.aborted) return invalid('TIMEOUT');
+      // Each step gives the reason to refuse, or null to go on.
+      const step = async (start: () => Promise<boolean>, no: ErrorCode): Promise<ErrorCode | null> => {
+        try {
+          const answer = await call(principal, signal, start);
+          return answer === LATE || signal.aborted ? 'TIMEOUT' : answer === FULL ? 'BUSY' : answer === true ? null : no;
+        } catch { return 'BUSY'; }
+      };
+      const count = (store: QuotaStore) => step(() => store.take(principal,timestamp), 'RATE_LIMITED');
+      const permission = () => step(() => authorized(authorize, principal), 'FORBIDDEN');
+      const refused = await count(lookups) ?? await permission() ?? await count(quota);
+      if (refused) return invalid(refused);
       let input;
       try { input=validateApprovedBrief(await readJson(request,controller.signal)); }
       catch (error) { return invalid(error instanceof Failure ? error.code : 'INVALID_REQUEST'); }
       if (controller.signal.aborted) return invalid('TIMEOUT');
       // The account may have been revoked while the request body or quota store was pending.
-      const still = await permitted();
-      if (still === LATE || signal.aborted) return invalid('TIMEOUT');
-      if (!still) return invalid('FORBIDDEN');
+      const revoked = await permission();
+      if (revoked) return invalid(revoked);
       let raw: unknown;
       // Only the built-in templates can have no match. The same text from another source stays a failure.
       const noMatch = (error: unknown) => mock === templateProposals && error instanceof Error && error.message === 'NO_APPLICABLE_TEMPLATE';

@@ -89,7 +89,9 @@ It works on one machine with a local disk, not on a network drive or across serv
 
 ## Known limits
 - The in-memory quota and ledger are for development. They reset on restart, are not shared between instances and are not production cost controls. The SQLite file fixes this for one machine only.
-- The request boundary limits permission lookups separately from drafts (`lookups`), and frees its slot when a lookup or a counter does not answer by the deadline. A lookup that never answers inside the provider gateway still holds the slot, so a real entitlement store needs its own time limit. The total lookup limit is shared, so many refused accounts together can still delay permitted ones.
+- The request boundary limits how many requests may look up a permission, apart from the draft quota. Each such request checks permission twice at most. The total is shared, so many refused accounts together can still delay permitted ones.
+- A lookup, permission check or quota count that does not answer by the deadline frees the draft slot, but stays counted as an open call until it really settles. By default 8 open calls are allowed in total and 2 per person. Above that, requests get `BUSY` and start nothing. Service returns by itself when the open calls settle. If they never do, it stays `BUSY` until the process restarts. A production store must therefore cancel its own calls at a time limit no longer than the request's.
+- A permission check that never answers inside the provider gateway still holds the draft slot, so it needs the same time limit.
 - A stop that arrives after a call was permitted does not recall it. That call stays charged.
 - A call that ignores cancellation holds its slot until it ends. Synchronous code cannot be interrupted without a separate worker.
 - Mock prices are invented to test arithmetic. They are not vendor prices.
