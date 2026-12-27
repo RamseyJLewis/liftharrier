@@ -89,6 +89,7 @@ It works on one machine with a local disk, not on a network drive or across serv
 
 ## Known limits
 - The in-memory quota and ledger are for development. They reset on restart, are not shared between instances and are not production cost controls. The SQLite file fixes this for one machine only.
+- The request boundary limits permission lookups separately from drafts (`lookups`), and frees its slot when a lookup or a counter does not answer by the deadline. A lookup that never answers inside the provider gateway still holds the slot, so a real entitlement store needs its own time limit. The total lookup limit is shared, so many refused accounts together can still delay permitted ones.
 - A stop that arrives after a call was permitted does not recall it. That call stays charged.
 - A call that ignores cancellation holds its slot until it ends. Synchronous code cannot be interrupted without a separate worker.
 - Mock prices are invented to test arithmetic. They are not vendor prices.

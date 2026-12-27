@@ -90,3 +90,33 @@ test('revocation after quota reservation prevents mock dispatch even for a previ
  await code(await handle(request()),403,'FORBIDDEN');
  assert.deepEqual(seen,[['a','liftharrier.ai-drafts'],['a','liftharrier.ai-drafts']]);assert.equal(calls,0);
 });
+test('a permission check or count that never answers frees its slot at the deadline, and starts nothing later', async () => {
+ for (const stuck of ['first check','second check','quota','lookups']) {
+  let calls=0,checks=0,hang=true;const release=[];
+  const never=()=>new Promise(r=>{release.push(()=>r(true));});
+  const handle=service({timeoutMs:20,concurrentLimit:1,mock:b=>{calls++;return templateProposals(b);},
+   authorize:()=>{checks++;return hang&&((stuck==='first check'&&checks===1)||(stuck==='second check'&&checks===2))?never():true;},
+   quota:{take:()=>hang&&stuck==='quota'?never():Promise.resolve(true)},
+   lookups:{take:()=>hang&&stuck==='lookups'?never():Promise.resolve(true)}});
+  await code(await handle(request()),504,'TIMEOUT');assert.equal(calls,0,stuck);hang=false;
+  await new Promise(r=>setImmediate(r));
+  assert.equal((await handle(request())).status,200,stuck+' still holds the slot');assert.equal(calls,1);
+  // The late yes arrives after the caller was told that time ran out.
+  assert.equal(release.length,1);release[0]();await new Promise(r=>setImmediate(r));assert.equal(calls,1,stuck);
+ }
+});
+test('a refused account cannot cause unlimited permission lookups or use up drafts', async () => {
+ let now=1000,lookups=0,took=0;
+ const handle=service({now:()=>now,authorize:p=>{lookups++;return p==='b';},quota:{take:async()=>{took++;return true;}}});
+ for(let i=0;i<20;i++)await code(await handle(request()),403,'FORBIDDEN');
+ for(let i=0;i<30;i++)await code(await handle(request()),429,'RATE_LIMITED');
+ assert.equal(lookups,20);assert.equal(took,0);
+ assert.equal((await handle(request(undefined,'fixture-b'))).status,200);
+ now+=60_000;await code(await handle(request()),403,'FORBIDDEN');
+});
+test('a lookup counter that fails refuses the request, also when it throws directly', async () => {
+ let lookups=0;
+ for(const take of [()=>{throw Error('private');},async()=>{throw Error('private');}])await code(await service({lookups:{take},authorize:()=>{lookups++;return true;}})(request()),503,'BUSY');
+ await code(await service({lookups:{take:async()=>'yes'}})(request()),429,'RATE_LIMITED');
+ assert.equal(lookups,0);assert.throws(()=>service({lookups:{}}),/INVALID_SERVICE_CONFIG/);
+});
