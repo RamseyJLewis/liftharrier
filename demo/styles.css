@@ -34,11 +34,19 @@ details pre{margin-top:10px}
 .facts dt{color:var(--ice);font-weight:600}
 .facts dd{margin:0;color:var(--mist);overflow-wrap:anywhere}
 @media(max-width:480px){.facts{grid-template-columns:minmax(0,1fr);gap:2px}.facts dd{margin-bottom:8px}}
-#elements{border:1px solid var(--line-2);border-radius:5px;padding:12px 14px;margin:0;min-width:0}
-#elements legend{padding:0 6px;font-size:14px;color:var(--mist)}
-#elements .help{margin-top:0}
-#elementFields{display:grid;gap:12px;margin-top:12px}
+#elements,#details{border:1px solid var(--line-2);border-radius:5px;padding:12px 14px;margin:0;min-width:0}
+#elements legend,#details legend{padding:0 6px;font-size:14px;color:var(--mist)}
+#elements .help,#details .help{margin-top:0}
+#elementFields,#detailFields{display:grid;gap:12px;margin-top:12px}
 
 .tagline{margin-top:14px;font-size:1.2rem;color:var(--ice)}
 
 .founder-access{margin-top:24px}.founder-access a{color:var(--ice);text-decoration:underline;text-underline-offset:3px}.founder-access a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+/* Context notes and invented examples. */
+#contextNotes{margin:16px 0;border:1px solid var(--line-2);background:var(--night);padding:14px;border-radius:5px}
+#contextFields h4{margin:12px 0 4px;font-size:14px;font-weight:600}
+#contextFields ul{margin:0;padding-left:20px;font-size:14px;color:var(--mist)}
+#contextFields p{margin-top:12px;font-size:14px}
+.example{margin-top:12px;border-left:3px solid var(--signal);padding:2px 0 2px 14px;font-size:14px}
+.example .facts{margin:6px 0 0}

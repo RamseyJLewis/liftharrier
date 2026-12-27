@@ -9,10 +9,10 @@ await runBrowserChecks(async b=>{
  assert.equal(await b.disabled('#approved'),true);assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);assert.equal(await b.hidden('#measurementPlan'),true);
  await b.accessible('start, desktop');
  await b.focus('#preview');await b.keyboard('\uE007');assert.equal(await b.disabled('#approved'),false);assert.equal(await b.disabled('#generate'),true);
- const preview=JSON.parse(await b.read('#previewOutput'));assert.equal(preview.schema,'harrier-ideate-brief/3');assert.equal(preview.source,'synthetic-fixture');assert.equal(Object.keys(preview.brief).length,5);assert.deepEqual(preview.brief.elements,{cta:'unknown',options:'unknown'});
+ const preview=JSON.parse(await b.read('#previewOutput'));assert.equal(preview.schema,'harrier-ideate-brief/4');assert.equal(preview.source,'synthetic-fixture');assert.equal(Object.keys(preview.brief).length,6);assert.deepEqual(preview.brief.elements,{cta:'unknown',options:'unknown'});
  await b.focus('#approved');await b.keyboard(' ');assert.equal(await b.disabled('#generate'),false);
  await b.click('#generate');assert.equal(await b.count('#ideas article'),3);assert.match(await b.read('#status'),/no AI call/);
- const draft=JSON.parse(await b.download('#export','liftharrier-draft.json'));assert.equal(draft.schema,'harrier-ideate-draft/6');assert.equal(draft.mode,'offline-template');assert.equal(draft.ideas.length,3);assert.equal(draft.measurement.status,'proposed-unverified');assert.match(draft.measurement.denominator,/randomized participants/);assert.equal(await b.hidden('#measurementPlan'),false);
+ const draft=JSON.parse(await b.download('#export','liftharrier-draft.json'));assert.equal(draft.schema,'harrier-ideate-draft/7');assert.equal(draft.mode,'offline-template');assert.equal(draft.ideas.length,3);assert.equal(draft.measurement.status,'proposed-unverified');assert.match(draft.measurement.denominator,/randomized participants/);assert.equal(await b.hidden('#measurementPlan'),false);
  const packet=await b.download('#exportReview','liftharrier-review.md');assert.match(packet,/UNREVIEWED/);assert.doesNotMatch(packet,/\bundefined\b/i);assert.match(packet,/Proposed measurement contract/);assert.equal((packet.match(/- \[ \]/g)||[]).length,18);
  assert.equal(draft.ideas[0].attribution.evidence.level,'none');assert.match(await b.read('#ideas'),/Collect authorized evidence/);assert.equal((await b.read('#ideas')).match(/\(expected to (?:rise|fall)\)/g).length,3);
  await b.set('#evidence','analytics');assert.equal(await b.disabled('#approved'),true);assert.equal(await b.count('#ideas article'),0);
@@ -31,5 +31,13 @@ await runBrowserChecks(async b=>{
  await b.evaluate('document.querySelector("#context").value="saas";document.querySelector("#goal").value="lead";window.dispatchEvent(new PageTransitionEvent("pageshow"));');
  assert.equal(await b.count('#elementFields select'),4);assert.equal(await b.disabled('#generate'),true);
  await b.click('#preview');const restored=JSON.parse(await b.read('#previewOutput'));assert.equal(restored.brief.context,'saas');assert.equal(restored.brief.goal,'lead');assert.equal(await b.disabled('#approved'),false);
+ // Optional context: choices follow the brief, change the ideas, add an invented example, and clear on edit.
+ await b.set('#goal','lead');await b.set('#friction','clarity');assert.equal(await b.count('#detailFields select'),5);
+ for(const [key,value] of [['offer','sales-led'],['symptom','no-action'],['device','phone'],['arrival','ad'],['scope','layout']])await b.set('#detail-'+key,value);
+ await b.click('#preview');assert.equal(JSON.parse(await b.read('#previewOutput')).brief.details.offer,'sales-led');await b.click('#approved');await b.click('#generate');
+ assert.equal(await b.count('#ideas .example'),3);assert.match(await b.read('#ideas'),/Invented example: payroll software/);assert.match(await b.read('#ideas'),/Fits your answers/);assert.match(await b.read('#contextNotes'),/Check that the problem exists first/);assert.match(await b.read('#status'),/ordered by fit with your answers/);
+ await b.accessible('context, desktop');await b.evaluate('document.querySelector("#contextNotes").scrollIntoView({block:"start"})');await b.screenshot('ideate-context');await b.evaluate('document.querySelector("#details").scrollIntoView({block:"start"})');await b.screenshot('ideate-context-form');
+ await b.viewport(390,844,true);await b.layout(390);await b.accessible('context, mobile');await b.evaluate('document.querySelector("#ideas").scrollIntoView({block:"start"})');await b.screenshot('ideate-context-mobile');await b.viewport(320,844,true);await b.layout(320);await b.viewport(1280,900);
+ await b.set('#context','content');assert.equal(await b.evaluate('return document.querySelector("#detail-offer").value'),'unknown');assert.equal(await b.evaluate('return document.querySelector("#detail-symptom").value'),'no-action');assert.equal(await b.count('#ideas article'),0);assert.equal(await b.hidden('#contextNotes'),true);
  console.log('Ideate: explicit approval, keyboard controls, three templates, JSON download, edit/revoke invalidation, mobile layout.');
 });

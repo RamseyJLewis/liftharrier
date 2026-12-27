@@ -105,3 +105,11 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 - [x] Main journeys of the preview and the scoring page run in Firefox and Safari in CI.
 - [x] [Readiness page with a moderator checklist](docs/PRIVATE-BETA.md) and separate [tester tasks](docs/BETA-TESTER-TASKS.md), checked against the code.
 - [ ] The open gates on that page. They need people and Ramsey's decisions.
+
+## Sprint 18: context in the brief
+Follows Ramsey's feedback that the drafts were acceptable but only moderately useful, and that more specific input should help. That was a usability finding, not a practitioner score.
+- [x] Five optional questions with fixed answers, no free text. Answers choose and order the templates, and respect what the team can change. Brief schema v4 and draft schema v7.
+- [x] An invented example for each template and kind of offer, ways to check that the problem exists, and planning notes. Every example is labeled as invented.
+- [x] Without answers, the ideas and frozen scoring set 2 are unchanged.
+- [ ] Independent review of the matching rules and examples, then Ramsey's opinion on whether drafts are more useful.
+- [ ] Practitioner scoring of the context layer. Set 2 does not cover it.

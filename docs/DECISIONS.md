@@ -112,3 +112,12 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 **Decision.** Put the labels, the guide, the reviewer orders and a versioned scoring policy into the digest, and all but the orders into every row ID. Withdraw set 1 and freeze set 2 with the same ideas. Add a release check that reports a finished review and accepted quality separately. Every template that ships must be accepted, and a rejected or revised one has to leave the set or be rewritten and reviewed in a new set.
 
 **Consequence.** One weak template blocks the release until it is removed or rewritten. Any such change means a new review of the whole set, because old scores do not carry over. That is slow, but no result can come from rules that were changed afterwards. The check still cannot tell whether reserve results influenced wording, and it approves nothing.
+
+## LH-019: Context as fixed answers beside the frozen templates
+**Status.** Proposed. Needs independent review.
+
+**Context.** Ramsey found the drafts acceptable but only moderately useful, and expected more from specific input. Free text would allow that, but it could carry client data, and templates cannot use it without a model. The 33 templates belong to frozen scoring set 2, so rewriting them would end that set.
+
+**Decision.** Add five optional questions with fixed answers. Keep the matching rules, examples and checks in `demo/context.mjs`, outside the templates. Where the problem shows outweighs device and arrival. An idea beyond what the team can change is left out. Each example is invented and labeled so. Text from a model or an agent gets no example and is never said to fit. The prompt gains the same fixed labels (version 5), and paid providers stay rejected.
+
+**Consequence.** Drafts differ by situation without new privacy risk, and a brief without answers gives the ideas of set 2. The context layer is unscored: acceptance of set 2 would not cover how ideas are matched, ordered or illustrated, so a release needs a separate review of that. Only nine kinds of offer have examples.

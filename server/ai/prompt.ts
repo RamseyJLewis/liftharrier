@@ -1,9 +1,9 @@
 // Builds the only text that a provider would ever receive. It comes from fixed strings chosen by
 // the validated brief, so no page content, customer data or free text can enter the prompt.
-import { DIRECTIONS, PROPOSAL_LIMITS, describeElement, validateBrief } from '../../demo/core.mjs';
+import { DIRECTIONS, PROPOSAL_LIMITS, contextNotes, describeDetail, describeElement, validateBrief } from '../../demo/core.mjs';
 import type { Brief, ModelRequest } from './contract.ts';
 
-export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/4';
+export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/5';
 
 const pages: Record<string, string> = { ecommerce: 'an e-commerce product page', saas: 'a SaaS landing page', content: 'a content page' };
 const goals: Record<string, string> = { conversion: 'participant conversion rate', engagement: 'participant engagement rate', lead: 'participant lead completion rate' };
@@ -47,5 +47,9 @@ export function buildRequest(input: Brief, maxOutputTokens: number): ModelReques
   const named = (state: string) => Object.keys(elements).filter(k => elements[k] === state).map(k => describeElement(k)).join('; ');
   const present = named('present'), absent = named('absent');
   const page = (present && '\nThe author says these exist: ' + present + '.') + (absent && '\nThe author says these are missing, so do not propose changes to them: ' + absent + '.');
-  return Object.freeze({ promptVersion: PROMPT_VERSION, system, user: user + page, outputSchema, maxOutputTokens });
+  // Fixed question and answer labels, never free text.
+  const scope = describeDetail('scope'), stated = contextNotes(brief).stated;
+  const context = stated.filter(x => x.question !== scope).map(x => '\n' + x.question + ', according to the author: ' + x.answer + '.').join('')
+    + stated.filter(x => x.question === scope).map(x => '\nPropose only changes of this kind: ' + x.answer + '.').join('');
+  return Object.freeze({ promptVersion: PROMPT_VERSION, system, user: user + page + context, outputSchema, maxOutputTokens });
 }

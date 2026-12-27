@@ -1,10 +1,10 @@
 // A local human-review artifact, not an automated evidence/quality score.
-import {validateLocalDraft,describeEvidence,describeFriction,describeElement,describeReasonCheck} from './core.mjs';
+import {validateLocalDraft,describeEvidence,describeFriction,describeElement,describeReasonCheck,describeWork} from './core.mjs';
 import {RUBRIC,RUBRIC_VERSION} from './rubric.mjs';
 export {RUBRIC,RUBRIC_VERSION};
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
 export function reviewPacket(draft){
- const {brief,ideas,measurement}=validateLocalDraft(draft);
+ const {brief,ideas,measurement,context}=validateLocalDraft(draft);
  return [
  '# LiftHarrier — Experiment review packet',
  '',
@@ -17,7 +17,10 @@ export function reviewPacket(draft){
  '- Suspected friction: '+md(describeFriction(brief.friction)),
  '- Evidence held by the author (self-reported, not inspected): '+md(describeEvidence(brief.evidence)),
  ...Object.entries(brief.elements).map(([k,v])=>'- '+md(describeElement(k))+': '+{unknown:'not confirmed',present:'stated as present, not inspected',absent:'stated as missing'}[v]),
+ ...context.stated.map(x=>'- '+md(x.question)+': '+md(x.answer)+' (self-reported, not inspected)'),
+ ...(context.unanswered.length?['- Not answered: '+md(context.unanswered.join(', '))]:[]),
  '',
+ ...(context.confirmProblem.length||context.planNotes.length||context.alsoWatch?['## Before you build',...context.confirmProblem.map(x=>'- Check that the problem exists: '+md(x)),...context.planNotes.map(x=>'- Plan: '+md(x)),...(context.alsoWatch?['- Also watch: '+md(context.alsoWatch)]:[]),'']:[]),
  '## Proposed measurement contract (unverified)',
  '- Primary metric: '+md(measurement.primaryMetric),
  '- Primary numerator: '+md(measurement.numerator),
@@ -45,7 +48,9 @@ export function reviewPacket(draft){
   '**Control:** '+md(idea.control),
   '**Variant:** '+md(idea.variant),
   '**Primary / secondary metric:** '+md(idea.primaryMetric)+' / '+md(idea.secondaryMetric),
-  '**Effort estimate:** '+md(idea.effort),
+  ...(idea.tailoring.example?['**Invented example, '+md(idea.tailoring.example.about)+':** now: '+md(idea.tailoring.example.control)+'. New version: '+md(idea.tailoring.example.variant)+'. Not from any real page.']:[]),
+  ...(idea.tailoring.matchedAnswers.length?['**Fits these answers:** '+md(idea.tailoring.matchedAnswers.join('; '))]:[]),
+  '**Effort estimate:** '+md(idea.effort)+' ('+md(describeWork(idea.tailoring.work).toLowerCase())+')',
   '**Rationale (assumption):** '+md(idea.rationale),
   '**Check the reason:** '+md(describeReasonCheck(idea.experiment.reasonCheck))+'. Proposed and not verified.',
   '**Source:** template '+md(idea.attribution.templateId)+'; friction selected in the brief',

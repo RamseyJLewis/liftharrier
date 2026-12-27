@@ -36,7 +36,7 @@ test('package follows the Agent Skills format and holds only the listed text fil
   assert.ok(body.split('\n').length < 500);
   const files = (await readdir(folder, { recursive: true, withFileTypes: true })).filter(f => !f.isDirectory());
   assert.ok(files.every(f => f.isFile()));
-  assert.deepEqual(files.map(f => f.name).sort(), ['SKILL.md', 'check.mjs', 'core.mjs', 'rubric.md', 'templates.mjs', 'text-policy.mjs']);
+  assert.deepEqual(files.map(f => f.name).sort(), ['SKILL.md', 'check.mjs', 'context.mjs', 'core.mjs', 'rubric.md', 'templates.mjs', 'text-policy.mjs']);
   for (const link of body.matchAll(/\]\(([^)]+)\)/g)) await readFile(join(folder, link[1]));
   await assert.rejects(buildSkill(join(temp, 'out')), { code: 'EEXIST' });
 });
@@ -50,7 +50,7 @@ test('instructions list the real values, fields and rubric', async () => {
 });
 
 test('packaged checker uses no network, subprocess, environment or write access', async () => {
-  for (const file of ['scripts/check.mjs', 'scripts/lib/core.mjs', 'scripts/lib/templates.mjs', 'scripts/lib/text-policy.mjs']) {
+  for (const file of ['scripts/check.mjs', 'scripts/lib/context.mjs', 'scripts/lib/core.mjs', 'scripts/lib/templates.mjs', 'scripts/lib/text-policy.mjs']) {
     assert.doesNotMatch(await readFile(join(folder, file), 'utf8'), /\bfetch\s*\(|child_process|process\.env|writeFile|node:(?:http|https|net|tls)|\beval\s*\(|new Function/, file);
   }
 });

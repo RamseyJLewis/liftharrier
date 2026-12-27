@@ -1,6 +1,6 @@
 // Mock-only request boundary; not a running server or a production auth system.
 // The trusted runtime supplies authentication and enforces its own ingress/request limits.
-import { MAX_REQUEST_BYTES, validateApprovedBrief, assembleProposals, templateProposals, measurementContract, DRAFT_SCHEMA } from '../demo/core.mjs';
+import { MAX_REQUEST_BYTES, validateApprovedBrief, assembleProposals, templateProposals, measurementContract, contextNotes, DRAFT_SCHEMA } from '../demo/core.mjs';
 import { authorized, validPrincipal } from './access.ts';
 import type { Authorize } from './access.ts';
 import { GatewayError, boundedInt } from './ai/contract.ts';
@@ -104,7 +104,7 @@ export function createMockService({authenticate,authorize,mock=templateProposals
       try { raw=await mock(input.brief,controller.signal,principal); }
       catch (error) { return invalid(error instanceof GatewayError ? gatewayErrors[error.code] : 'MOCK_FAILED'); }
       if (controller.signal.aborted) return invalid('TIMEOUT');
-      try { return response({schema:DRAFT_SCHEMA,mode:'server-mock',brief:input.brief,measurement:measurementContract(input.brief),ideas:assembleProposals(raw,input.brief)}); }
+      try { return response({schema:DRAFT_SCHEMA,mode:'server-mock',brief:input.brief,context:contextNotes(input.brief),measurement:measurementContract(input.brief),ideas:assembleProposals(raw,input.brief)}); }
       catch { return invalid('INVALID_MOCK_OUTPUT'); }
     })();
     // A timed-out mock that ignores cancellation holds its slot until it truly settles.

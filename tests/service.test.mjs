@@ -11,7 +11,7 @@ const service=(opts={})=>createMockService({ authorize: () => true,authenticate:
 const code=async(res,status,error)=>{assert.equal(res.status,status);assert.deepEqual(await res.json(),{error});assert.equal(res.headers.get('cache-control'),'no-store');};
 test('authorized mock returns only validated structured text, not evidence or live AI',async()=>{
  const result=await service()(request());assert.equal(result.status,200);const body=await result.json();
- assert.equal(body.schema,'harrier-ideate-draft/6');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,validateBrief(brief));assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
+ assert.equal(body.schema,'harrier-ideate-draft/7');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,validateBrief(brief));assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
  assert.equal(result.headers.get('cache-control'),'no-store');
 });
 test('auth, method, content type and approved schema fail closed before mock invocation',async()=>{
@@ -62,8 +62,8 @@ test('all 27 mock briefs align with local v3 without impersonating local mode',a
   const r=await handle(request(JSON.stringify(input)));assert.equal(r.status,200);
   const remote=await r.json(),local=localDraft(input);
   // Server text comes from outside the template code, so it must not claim template authorship.
-  assert.ok(remote.ideas.every(x=>x.attribution.authoredBy==='external-proposal'&&x.attribution.templateId===null));
-  const unattributed=d=>({...d,mode:'',ideas:d.ideas.map(x=>({...x,attribution:null}))});
+  assert.ok(remote.ideas.every(x=>x.attribution.authoredBy==='external-proposal'&&x.attribution.templateId===null&&x.tailoring===null));
+  const unattributed=d=>({...d,mode:'',ideas:d.ideas.map(x=>({...x,attribution:null,tailoring:null}))});
   assert.deepEqual(unattributed(remote),unattributed(local));
   assert.equal(remote.measurement.status,'proposed-unverified');
   assert.throws(()=>validateLocalDraft(remote));
