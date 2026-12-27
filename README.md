@@ -10,7 +10,7 @@ Part of **Harrier CX** — independent tools for digital experience teams.
 
 ## Current state
 
-This is a development preview. It writes **template-based drafts** from a short synthetic brief. No page is read, no AI model is called and nothing is deployed. Hypotheses are proposals, not evidence of lift or predicted winners.
+This is a development preview. It writes **template-based drafts** from a short synthetic brief. No page is read and no AI model is called. Hypotheses are proposals, not evidence of lift or predicted winners.
 
 | Part | Status |
 |---|---|
@@ -79,7 +79,7 @@ Drafts use the schema `harrier-ideate-draft/8`.
 - No practitioner has scored the ideas, so their quality is unproven. The matching rules, checks and invented examples in `demo/context.mjs` are also unreviewed, and frozen scoring set 2 does not cover them.
 - The mock service is a request boundary, not a running server. It has no real sign-in.
 - Approval in the preview is a local step, not a production consent system.
-- Automatic accessibility checks pass, but nobody has tested with a screen reader. Browser checks cover Chrome only.
+- Automatic accessibility checks pass, but nobody has tested with a screen reader. Browser checks run in Chrome, with shorter ones in Firefox and Safari.
 - The scoring page is held back from reviewers until its own review is complete.
 
 ## Documentation

@@ -37,7 +37,7 @@ function ideaCard(idea){
 }
 function invalidate(){
  hideMeasurement();hideContext();preview=null;draft=null;$('approved').checked=false;$('approved').disabled=true;$('generate').disabled=true;$('export').disabled=true;$('exportReview').disabled=true;
- $('previewOutput').textContent='Preview the selected brief first.';$('ideas').replaceChildren();$('status').textContent='';
+ $('previewOutput').textContent='Preview the selected brief first.';$('ideas').replaceChildren();$('status').textContent='';$('exportStatus').textContent='';
 }
 const chosen=()=>({context:$('context').value,goal:$('goal').value,friction:$('friction').value,evidence:$('evidence').value});
 const elementId=key=>'element-'+key;
@@ -79,16 +79,18 @@ addEventListener('pageshow',()=>{syncRestoredBrief();setTimeout(syncRestoredBrie
 $('brief').addEventListener('change',e=>{if(e.target.id==='approved')return;if(['context','goal','friction'].includes(e.target.id)){showElements();showDetails();}invalidate();});
 $('preview').addEventListener('click',()=>{invalidate();try{syncRestoredBrief();
  preview=previewBrief(fullBrief());
- $('previewOutput').textContent=JSON.stringify(preview,null,2);$('approved').disabled=false;$('status').textContent='Only these synthetic choices will be used; nothing is transmitted.';
- }catch{$('status').textContent='Choose a valid synthetic brief.';}});
+ $('previewOutput').textContent=JSON.stringify(preview,null,2);$('approved').disabled=false;$('status').textContent='Only these choices will be used. Nothing leaves your browser.';
+ }catch{$('status').textContent='Choose a valid brief.';}});
 $('approved').addEventListener('change',()=>{$('generate').disabled=!preview||!$('approved').checked;draft=null;hideMeasurement();hideContext();$('ideas').replaceChildren();$('export').disabled=true;$('exportReview').disabled=true;});
-$('brief').addEventListener('submit',e=>{e.preventDefault();try{syncRestoredBrief();
+// On a phone the results start below the form, so go to them, also when no template fits.
+function showResults(){$('resultsTitle').focus({preventScroll:true});$('resultsTitle').scrollIntoView({block:'start'});}
+$('brief').addEventListener('submit',e=>{e.preventDefault();$('exportStatus').textContent='';try{syncRestoredBrief();
  draft=localDraft(approveBrief(preview,$('approved').checked));$('ideas').replaceChildren();showMeasurement(draft.measurement);showContext(draft.context);
  for(const idea of draft.ideas)$('ideas').append(ideaCard(idea));
  const n=draft.ideas.length,out=countRuledOut(draft.brief);$('status').textContent=n+(n===1?' template hypothesis':' template hypotheses')+' generated locally, ordered by '+(draft.ideas.some(i=>i.tailoring.matchedAnswers.length)?'fit with your answers, then effort':'estimated effort')+'; no AI call.'+(out?' '+out+(out===1?' template was':' templates were')+' left out because of what is missing or what your team can change.':'');$('export').disabled=false;$('exportReview').disabled=false;
- }catch(error){draft=null;hideMeasurement();hideContext();$('ideas').replaceChildren();$('export').disabled=true;$('exportReview').disabled=true;$('status').textContent=error.message==='NO_APPLICABLE_TEMPLATE'?'No template fits, because every idea needs something you marked as missing or more than your team can change. Change one of those answers or try another friction.':'Preview and approve valid synthetic inputs before generating.';}});
-$('export').addEventListener('click',()=>{if(!draft)return;const file=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='liftharrier-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='JSON export prepared.';});
-$('exportReview').addEventListener('click',()=>{if(!draft)return;const file=new Blob([reviewPacket(draft)],{type:'text/markdown;charset=utf-8'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='liftharrier-review.md';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('status').textContent='Unreviewed practitioner packet prepared.';});
+ }catch(error){draft=null;hideMeasurement();hideContext();$('ideas').replaceChildren();$('export').disabled=true;$('exportReview').disabled=true;$('status').textContent=error.message==='NO_APPLICABLE_TEMPLATE'?'No template fits, because every idea needs something you marked as missing or more than your team can change. Change one of those answers or try another friction.':'Show and approve your choices before generating.';}showResults();});
+$('export').addEventListener('click',()=>{if(!draft)return;const file=new Blob([JSON.stringify(draft,null,2)],{type:'application/json'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='liftharrier-draft.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('exportStatus').textContent='JSON export prepared.';});
+$('exportReview').addEventListener('click',()=>{if(!draft)return;const file=new Blob([reviewPacket(draft)],{type:'text/markdown;charset=utf-8'});const url=URL.createObjectURL(file);const link=document.createElement('a');link.href=url;link.download='liftharrier-review.md';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);$('exportStatus').textContent='Unreviewed practitioner packet prepared.';});
 showElements();
 showDetails();
 invalidate();
