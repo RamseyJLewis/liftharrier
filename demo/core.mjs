@@ -1,6 +1,6 @@
 // Synthetic, consent-previewed inputs only. No arbitrary page text or identifiers.
 import { ELEMENTS, ELEMENT_STATES, effortRank, eligibleIds, relevantElements, ruledOut, selectTemplates } from './templates.mjs';
-import { DETAILS, contextNotes, describeDetail, detailChoices, fitScore, tailor } from './context.mjs';
+import { DETAILS, contextNotes, describeDetail, detailChoices, fitScore, problemFit, scopeCheck, tailor } from './context.mjs';
 import { textProblems, nearDuplicate } from './text-policy.mjs';
 
 const pageLabels = Object.freeze({ ecommerce: 'product page', saas: 'SaaS landing page', content: 'content page' });
@@ -35,8 +35,8 @@ const evidenceLevels = Object.freeze({
   })
 });
 
-export const BRIEF_SCHEMA = 'harrier-ideate-brief/4';
-export const DRAFT_SCHEMA = 'harrier-ideate-draft/7';
+export const BRIEF_SCHEMA = 'harrier-ideate-brief/5';
+export const DRAFT_SCHEMA = 'harrier-ideate-draft/8';
 export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/3';
 export const CONTEXTS = Object.freeze(Object.keys(pageLabels));
 export const GOALS = Object.freeze(Object.keys(metricMap));
@@ -169,6 +169,7 @@ function assemble(brief, items, authoredBy) {
         ifNotSupported: 'Do not roll out on this result. Report an inconclusive result as inconclusive and record what was learned.'
       },
       tailoring: templateId && tailor(brief, templateId),
+      scopeCheck: scopeCheck(brief, templateId),
       evidence: evidenceStatement,
       limitations
     }));
@@ -235,9 +236,12 @@ export function measurementContract(value) {
   };
 }
 
+// The notes for a brief, and whether the ideas act on the problem that the author describes.
+export const draftContext = (brief, ideas) => ({ ...contextNotes(brief), problemFit: problemFit(brief, ideas) });
+
 export function localDraft(input) {
-  const { brief } = validateApprovedBrief(input);
-  return { schema: DRAFT_SCHEMA, mode: 'offline-template', brief, context: contextNotes(brief), measurement: measurementContract(brief), ideas: generateIdeas(brief) };
+  const { brief } = validateApprovedBrief(input), ideas = generateIdeas(brief);
+  return { schema: DRAFT_SCHEMA, mode: 'offline-template', brief, context: draftContext(brief, ideas), measurement: measurementContract(brief), ideas };
 }
 
 // Structural equality that never runs accessors and rejects anything that is not plain JSON data.
@@ -268,5 +272,7 @@ export const elementsFor = value => relevantElements(validateBrief(value));
 export const countRuledOut = value => ruledOut(validateBrief(value));
 export { contextNotes, describeDetail };
 export const detailsFor = value => { const brief = validateBrief(value); return detailChoices(brief, eligibleIds(brief)); };
-const workLabels = Object.freeze({ wording: 'Wording only', layout: 'Wording and layout', code: 'Code or form changes' });
+const workLabels = Object.freeze({ wording: 'Changes existing text', text: 'Adds short text', layout: 'Adds, moves or restyles content', code: 'Changes how the page or form works' });
+// Shown when no idea acts on the problem that the author described.
+export const noMatchText = ({ answer, status }) => status === 'no-match' ? 'No template that you can use acts on “' + answer + '”. These ideas are only alternative starting points.' : '';
 export const describeWork = work => workLabels[work];

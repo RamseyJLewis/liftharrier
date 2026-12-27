@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CONTEXTS, EVIDENCE_LEVELS, FRICTIONS, GOALS, approveBrief, assembleProposals, countRuledOut, detailsFor, elementsFor, generateIdeas, localDraft, previewBrief, templateProposals, validateBrief, validateLocalDraft } from '../demo/core.mjs';
-import { DETAILS, fitScore, tailor, withinScope, workFor } from '../demo/context.mjs';
+import { CONTEXT_CASES, caseDraft, contextReview } from '../evaluation/context-cases.mjs';
+import { DETAILS, alsoWatchFor, fitScore, tailor, withinScope, workFor } from '../demo/context.mjs';
 import { TEMPLATES } from '../demo/templates.mjs';
 import { textProblems } from '../demo/text-policy.mjs';
 import { reviewPacket } from '../demo/review-packet.mjs';
@@ -42,8 +43,8 @@ test('every place where a problem shows brings a fitting idea first, for every b
   assert.equal(new Set(picks).size, picks.length);
 });
 
-test('a team that can change only wording gets no layout or code idea', () => {
-  for (const brief of briefs) for (const [scope, allowed] of [['wording', ['wording']], ['layout', ['wording', 'layout']], ['code', ['wording', 'layout', 'code']]]) {
+test('no idea goes beyond what the team can change', () => {
+  for (const brief of briefs) for (const [scope, allowed] of [['wording', ['wording']], ['text', ['wording', 'text']], ['layout', ['wording', 'text', 'layout']], ['code', ['wording', 'text', 'layout', 'code']]]) {
     let ideas = [];
     try { ideas = generateIdeas(say(brief, { scope })); } catch (error) { assert.equal(error.message, 'NO_APPLICABLE_TEMPLATE'); }
     assert.ok(ideas.every(i => allowed.includes(i.tailoring.work)));
@@ -119,14 +120,115 @@ test('text from elsewhere is never said to fit the answers and gets no example',
 test('the prompt states context in fixed words only', () => {
   const base = buildRequest(saas, 100).user;
   assert.equal(buildRequest(say(saas, {}), 100).user, base);
-  assert.equal(buildRequest(say(saas, { device: 'phone', scope: 'wording' }), 100).user, base + '\nDevice most people use, according to the author: Mostly phones.\nPropose only changes of this kind: Wording only.');
+  assert.equal(buildRequest(say(saas, { device: 'phone', scope: 'wording' }), 100).user, base + '\nDevice most people use, according to the author: Mostly phones.\nPropose only changes of this kind: Change existing text only.');
 });
 
 test('every template has a kind of work, and every id in the context tables exists', () => {
   const source = readFileSync(new URL('../demo/context.mjs', import.meta.url), 'utf8');
   const known = new Set(all.map(t => t.id));
   assert.deepEqual([...source.matchAll(/'((?:clarity|trust|effort)\/[a-z-]+)'/g)].map(m => m[1]).filter(id => !known.has(id)), []);
-  assert.deepEqual(new Set(all.map(t => workFor(t.id))), new Set(['wording', 'layout', 'code']));
+  assert.deepEqual(new Set(all.map(t => workFor(t.id))), new Set(['wording', 'text', 'layout', 'code']));
   // Where the problem shows outweighs every other answer together.
   for (const t of all) assert.ok(fitScore({ ...none, device: 'phone', arrival: 'ad' }, t.id) < 4);
+});
+
+// Expected levels are written out here, from what each change does to a page, and not read from the product table.
+test('every template needs the level of change that its text describes', () => {
+  const expected = {
+    wording: ['clarity/cta-copy', 'clarity/tour-label'],
+    text: ['clarity/page-summary', 'clarity/form-purpose', 'trust/reassurance', 'trust/next-steps', 'trust/returns-terms', 'trust/billing-terms', 'trust/data-use', 'trust/authorship', 'trust/specification-source'],
+    layout: ['clarity/value-proposition', 'clarity/visual-hierarchy', 'clarity/product-options', 'clarity/comparison', 'clarity/section-links', 'clarity/next-topic', 'trust/verified-proof', 'trust/sources', 'trust/disclosure', 'trust/product-photos', 'trust/security-overview', 'trust/customer-example', 'effort/key-information', 'effort/readable-sections'],
+    code: ['trust/review-topics', 'effort/remove-step', 'effort/reachable-action', 'effort/preserve-options', 'effort/fewer-fields', 'effort/form-guidance', 'effort/expandable-detail', 'effort/image-controls']
+  };
+  assert.deepEqual(Object.values(expected).flat().sort(), all.map(t => t.id).sort());
+  for (const [work, list] of Object.entries(expected)) for (const id of list) assert.equal(workFor(id), work, id);
+  for (const id of ['clarity/new-template', 'toString', '', undefined]) assert.throws(() => workFor(id), /UNKNOWN_TEMPLATE/);
+  // The text itself: nothing that names a link, heading, move or behavior may count as a text change.
+  for (const t of all.filter(t => ['wording', 'text'].includes(workFor(t.id)) && t.id !== 'clarity/tour-label')) assert.doesNotMatch(t.variant, /\b(links?|headings?|sections?|move|break|filter|remove|preserve|validation|controls|photo\w*|distinct)\b/i, t.id);
+});
+
+test('an example of a wording change edits one existing text in place', () => {
+  for (const t of all.filter(t => workFor(t.id) === 'wording')) for (const context of t.contexts) for (const goal of t.goals) for (const { value } of detailsFor({ context, goal, friction: 'clarity', evidence: 'none' }).offer) {
+    const { control, variant } = tailor({ goal, details: { ...none, offer: value } }, t.id).example;
+    const place = /^The (?:button|link) says “/;
+    assert.equal(place.exec(control)?.[0], place.exec(variant)[0]);
+  }
+});
+
+test('the reviewed counterexample: a wording-only team is not told to restructure a page', () => {
+  const brief = say({ context: 'saas', goal: 'engagement', friction: 'effort', evidence: 'none' }, { offer: 'self-serve', symptom: 'hunting', scope: 'wording' });
+  assert.throws(() => generateIdeas(brief), /NO_APPLICABLE_TEMPLATE/);
+  assert.equal(ids({ ...brief, details: { ...brief.details, scope: 'layout' } })[0], 'effort/readable-sections');
+});
+
+test('what else to watch is written for the goal and never borrowed from another goal', () => {
+  const offers = CONTEXTS.flatMap(context => detailsFor({ context, goal: 'conversion', friction: 'clarity', evidence: 'none' }).offer.map(o => [context, o.value]));
+  assert.equal(offers.length, 9);
+  for (const [context, offer] of offers) {
+    const watch = Object.fromEntries(GOALS.map(goal => [goal, alsoWatchFor(offer, goal)]));
+    for (const goal of GOALS) for (const friction of FRICTIONS) assert.equal(draft(say({ context, goal, friction, evidence: 'none' }, { offer })).context.alsoWatch, watch[goal]);
+    assert.ok(watch.conversion);
+    assert.notEqual(watch.engagement, watch.conversion);
+    if (watch.engagement) { assert.match(watch.engagement, /^(Visitors|Readers|Questions) /); assert.doesNotMatch(watch.engagement, /\b(trials?|orders?|returns|sign-ups?|demo requests)\b/i); }
+  }
+  assert.equal(alsoWatchFor('consumable', 'engagement'), null);
+  assert.equal(alsoWatchFor('unknown', 'engagement'), null);
+});
+
+test('text from elsewhere is marked as unchecked against what the team can change', () => {
+  const lead = say({ context: 'saas', goal: 'lead', friction: 'effort', evidence: 'none' }, { scope: 'code' });
+  const proposals = templateProposals(lead), limited = { ...lead, details: { ...lead.details, scope: 'wording' } };
+  // Removing form fields is far more than a wording change. It is accepted as text, and says that nobody checked it.
+  const ideas = assembleProposals(proposals, limited);
+  assert.ok(ideas.some(i => /Remove form fields/.test(i.variant)));
+  for (const i of ideas) { assert.equal(i.tailoring, null); assert.deepEqual(i.scopeCheck, { limit: 'Change existing text only', status: 'unverified-needs-human-review' }); }
+  assert.ok(assembleProposals(proposals, say(lead, {})).every(i => i.scopeCheck.status === 'not-stated'));
+  assert.ok(generateIdeas(lead).every(i => i.scopeCheck.status === 'within-limit'));
+});
+
+test('a problem that no usable idea acts on is said plainly', () => {
+  const lead = { context: 'content', goal: 'lead', friction: 'trust', evidence: 'none' };
+  const d = draft({ ...say(lead, { symptom: 'worried-data' }), elements: { cta: 'unknown', form: 'absent', proof: 'unknown', terms: 'absent' } });
+  assert.equal(d.context.problemFit.status, 'no-match');
+  assert.ok(d.ideas.length > 0 && d.ideas.every(i => i.tailoring.role === 'alternative-starting-point'));
+  const packet = reviewPacket(d);
+  assert.match(packet, /No template that you can use acts on “People worry about privacy or security”/);
+  assert.equal(packet.match(/\*\*Role:\*\* alternative starting point/g).length, d.ideas.length);
+  assert.equal(draft(say(lead, { symptom: 'worried-data' })).context.problemFit.status, 'matched');
+  assert.equal(draft(lead).context.problemFit, null);
+  // For every brief: the status always agrees with the ideas.
+  for (const brief of briefs) for (const { value } of detailsFor(brief).symptom) for (const scope of ['wording', 'text', 'layout', 'code']) {
+    let made; try { made = draft(say(brief, { symptom: value, scope, device: 'phone', arrival: 'ad' })); } catch { continue; }
+    const fits = made.ideas.map(i => i.tailoring.role === 'fits-problem');
+    assert.equal(made.context.problemFit.status, fits.some(Boolean) ? 'matched' : 'no-match');
+    // A fitting idea always comes before an alternative.
+    assert.deepEqual(fits, [...fits].sort((a, b) => b - a));
+  }
+});
+
+test('policy examples show the same required information in both versions and name an owner check', () => {
+  const example = (id, offer, goal) => tailor({ goal, details: { ...none, offer } }, id).example;
+  for (const offer of ['clothing', 'electronics', 'consumable']) {
+    const e = example('trust/returns-terms', offer, 'conversion');
+    assert.match(e.variant, /delivery time and .*return/);
+    assert.doesNotMatch(e.variant, /warranty|repeat order/);
+    assert.match(e.control, /^The same terms are shown/);
+  }
+  for (const offer of ['self-serve', 'sales-led', 'developer']) assert.match(example('trust/billing-terms', offer, 'conversion').control, /^The same terms are shown/);
+  for (const offer of ['guide', 'comparison', 'news']) assert.match(example('trust/disclosure', offer, 'engagement').control, /required note/);
+  for (const [id, offer, goal] of [['trust/returns-terms', 'clothing', 'conversion'], ['trust/data-use', 'guide', 'lead'], ['trust/security-overview', 'developer', 'engagement'], ['trust/authorship', 'news', 'engagement'], ['trust/disclosure', 'news', 'engagement']]) assert.match(example(id, offer, goal).ownerCheck, /confirm the exact wording.*Never test leaving it out/);
+  assert.equal(example('clarity/cta-copy', 'guide', 'lead').ownerCheck, null);
+});
+
+test('the context review covers each offer and problem, and stays apart from the scoring sets', () => {
+  const seen = key => new Set(CONTEXT_CASES.map(x => x.details[key]));
+  const choices = key => new Set(briefs.flatMap(b => detailsFor(b)[key].map(x => x.value)));
+  for (const key of ['offer', 'symptom']) assert.deepEqual([...seen(key)].sort(), [...choices(key)].sort());
+  assert.equal(new Set(CONTEXT_CASES.map(x => x.id)).size, CONTEXT_CASES.length);
+  assert.ok(CONTEXT_CASES.some(x => caseDraft(x).context.problemFit.status === 'no-match'));
+  const text = contextReview();
+  assert.equal(text, contextReview());
+  assert.match(text, /Status: UNREVIEWED.*separate from the frozen scoring sets/);
+  assert.doesNotMatch(text, /undefined|\[object/);
+  for (const t of all) assert.ok(text.includes('| ' + t.id + ' |'));
 });

@@ -66,12 +66,13 @@ A template, or later a model, writes only a **proposal**: title, variant, ration
 
 - **Order** reflects fit with your optional answers, then estimated effort. It never reflects predicted impact.
 - **Your situation** is five optional questions with fixed answers: what the page offers, where the problem shows, main device, how people arrive, and what your team can change. Answers change which ideas are picked and leave out ideas beyond your team's reach. They also add an invented example, ways to check that the problem exists, and planning notes. They do not change template wording, metrics or evidence status. Without answers, the ideas are the same as before.
+- **Text from a model or an agent** is not checked against your problem or what your team can change. Each such idea says so, and a person must decide.
 - **Evidence you already have** and **what is on the page** are your own statements. LiftHarrier does not check them. Ideas that need something you mark as missing are left out.
 - **Measurement plans** are proposed and unverified. Define events, attribution window, assigned population, guardrails and decisions before launch.
 - **Check the reason** names something to compare in both arms, and where it should move. Each one is a proposal that needs an event or a survey you may not have. A move in that direction fits the reason but does not prove it, and no clear move does not disprove it.
 - **Text checks** reject known bad patterns and miss most others: 28 of 30 new bad examples got through. They do not prove that text is true, fair or useful, so a person must check it. They also reject some harmless text, such as an idea to remove a countdown timer.
 
-Drafts use the schema `harrier-ideate-draft/7`.
+Drafts use the schema `harrier-ideate-draft/8`.
 
 ## Limitations
 

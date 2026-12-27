@@ -11,7 +11,7 @@ const service=(opts={})=>createMockService({ authorize: () => true,authenticate:
 const code=async(res,status,error)=>{assert.equal(res.status,status);assert.deepEqual(await res.json(),{error});assert.equal(res.headers.get('cache-control'),'no-store');};
 test('authorized mock returns only validated structured text, not evidence or live AI',async()=>{
  const result=await service()(request());assert.equal(result.status,200);const body=await result.json();
- assert.equal(body.schema,'harrier-ideate-draft/7');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,validateBrief(brief));assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
+ assert.equal(body.schema,'harrier-ideate-draft/8');assert.equal(body.mode,'server-mock');assert.deepEqual(body.brief,validateBrief(brief));assert.deepEqual(body.ideas,assembleProposals(templateProposals(brief),brief));assert.deepEqual(body.measurement,localDraft(approved).measurement);
  assert.equal(result.headers.get('cache-control'),'no-store');
 });
 test('auth, method, content type and approved schema fail closed before mock invocation',async()=>{
@@ -63,7 +63,7 @@ test('all 27 mock briefs align with local v3 without impersonating local mode',a
   const remote=await r.json(),local=localDraft(input);
   // Server text comes from outside the template code, so it must not claim template authorship.
   assert.ok(remote.ideas.every(x=>x.attribution.authoredBy==='external-proposal'&&x.attribution.templateId===null&&x.tailoring===null));
-  const unattributed=d=>({...d,mode:'',ideas:d.ideas.map(x=>({...x,attribution:null,tailoring:null}))});
+  const unattributed=d=>({...d,mode:'',ideas:d.ideas.map(x=>({...x,attribution:null,tailoring:null,scopeCheck:null}))});
   assert.deepEqual(unattributed(remote),unattributed(local));
   assert.equal(remote.measurement.status,'proposed-unverified');
   assert.throws(()=>validateLocalDraft(remote));
@@ -119,4 +119,17 @@ test('a lookup counter that fails refuses the request, also when it throws direc
  for(const take of [()=>{throw Error('private');},async()=>{throw Error('private');}])await code(await service({lookups:{take},authorize:()=>{lookups++;return true;}})(request()),503,'BUSY');
  await code(await service({lookups:{take:async()=>'yes'}})(request()),429,'RATE_LIMITED');
  assert.equal(lookups,0);assert.throws(()=>service({lookups:{}}),/INVALID_SERVICE_CONFIG/);
+});
+test('a brief that no template fits is told apart from a failure', async () => {
+ const brief=previewBrief({context:'saas',goal:'conversion',friction:'effort',evidence:'none'}).brief;brief.details.scope='wording';
+ const body=JSON.stringify(approveBrief(previewBrief(brief),true));
+ await code(await service()(request(body)),422,'NO_APPLICABLE_TEMPLATE');
+ await code(await service({mock:()=>{throw Error('NO_APPLICABLE_TEMPLATE');}})(request(body)),502,'MOCK_FAILED');
+});
+test('a remote draft says that nobody checked its text against the limit or the problem', async () => {
+ const brief=previewBrief({context:'saas',goal:'lead',friction:'effort',evidence:'none'}).brief,proposals=templateProposals(brief);
+ brief.details.scope='wording';brief.details.symptom='not-finished';
+ const draft=await (await service({mock:()=>proposals})(request(JSON.stringify(approveBrief(previewBrief(brief),true))))).json();
+ assert.equal(draft.ideas.length,3);assert.ok(draft.ideas.every(i=>i.scopeCheck.status==='unverified-needs-human-review'));
+ assert.equal(draft.context.problemFit.status,'not-assessed');
 });

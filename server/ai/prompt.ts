@@ -3,7 +3,7 @@
 import { DIRECTIONS, PROPOSAL_LIMITS, contextNotes, describeDetail, describeElement, validateBrief } from '../../demo/core.mjs';
 import type { Brief, ModelRequest } from './contract.ts';
 
-export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/5';
+export const PROMPT_VERSION = 'harrier-lift-proposal-prompt/6';
 
 const pages: Record<string, string> = { ecommerce: 'an e-commerce product page', saas: 'a SaaS landing page', content: 'a content page' };
 const goals: Record<string, string> = { conversion: 'participant conversion rate', engagement: 'participant engagement rate', lead: 'participant lead completion rate' };

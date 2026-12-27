@@ -64,6 +64,7 @@ function render(brief, ideas) {
       '- Metrics: ' + i.primaryMetric + ' (primary), ' + i.secondaryMetric + ' (diagnostic)',
       '- Estimated effort: ' + i.effort, '- Confirm first: ' + escape(i.experiment.prerequisite),
       '- Check the reason: ' + escape(describeReasonCheck(i.experiment.reasonCheck)) + '. Proposed and not verified.',
+      ...(i.scopeCheck.limit ? ['- Not checked: whether this stays within “' + i.scopeCheck.limit + '”. A person must decide.'] : []),
       '- Guardrail: ' + escape(i.experiment.guardrail), '- Next step: ' + i.experiment.nextStep, ''
     ]),
     ideas[0].priority.basis, '',

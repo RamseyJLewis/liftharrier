@@ -1,6 +1,6 @@
 // Mock-only request boundary; not a running server or a production auth system.
 // The trusted runtime supplies authentication and enforces its own ingress/request limits.
-import { MAX_REQUEST_BYTES, validateApprovedBrief, assembleProposals, templateProposals, measurementContract, contextNotes, DRAFT_SCHEMA } from '../demo/core.mjs';
+import { MAX_REQUEST_BYTES, validateApprovedBrief, assembleProposals, templateProposals, measurementContract, draftContext, DRAFT_SCHEMA } from '../demo/core.mjs';
 import { authorized, validPrincipal } from './access.ts';
 import type { Authorize } from './access.ts';
 import { GatewayError, boundedInt } from './ai/contract.ts';
@@ -29,7 +29,9 @@ const errors = {
   METHOD_NOT_ALLOWED: 405, UNAUTHORIZED: 401, FORBIDDEN: 403, UNSUPPORTED_MEDIA: 415,
   BODY_TOO_LARGE: 413, INVALID_REQUEST: 400, RATE_LIMITED: 429,
   BUSY: 503, TIMEOUT: 504, MOCK_FAILED: 502, INVALID_MOCK_OUTPUT: 502,
-  DISABLED: 503, BUDGET_EXCEEDED: 429
+  DISABLED: 503, BUDGET_EXCEEDED: 429,
+  // The templates have nothing for this brief. A valid answer, not a failure.
+  NO_APPLICABLE_TEMPLATE: 422
 } as const;
 type ErrorCode = keyof typeof errors;
 class Failure extends Error {
@@ -129,10 +131,15 @@ export function createMockService({authenticate,authorize,mock=templateProposals
       if (still === LATE || signal.aborted) return invalid('TIMEOUT');
       if (!still) return invalid('FORBIDDEN');
       let raw: unknown;
+      // Only the built-in templates can have no match. The same text from another source stays a failure.
+      const noMatch = (error: unknown) => mock === templateProposals && error instanceof Error && error.message === 'NO_APPLICABLE_TEMPLATE';
       try { raw=await mock(input.brief,controller.signal,principal); }
-      catch (error) { return invalid(error instanceof GatewayError ? gatewayErrors[error.code] : 'MOCK_FAILED'); }
+      catch (error) { return invalid(error instanceof GatewayError ? gatewayErrors[error.code] : noMatch(error) ? 'NO_APPLICABLE_TEMPLATE' : 'MOCK_FAILED'); }
       if (controller.signal.aborted) return invalid('TIMEOUT');
-      try { return response({schema:DRAFT_SCHEMA,mode:'server-mock',brief:input.brief,context:contextNotes(input.brief),measurement:measurementContract(input.brief),ideas:assembleProposals(raw,input.brief)}); }
+      try {
+        const ideas=assembleProposals(raw,input.brief);
+        return response({schema:DRAFT_SCHEMA,mode:'server-mock',brief:input.brief,context:draftContext(input.brief,ideas),measurement:measurementContract(input.brief),ideas});
+      }
       catch { return invalid('INVALID_MOCK_OUTPUT'); }
     })();
     // A timed-out mock that ignores cancellation holds its slot until it truly settles.

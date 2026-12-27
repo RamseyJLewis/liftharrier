@@ -1,5 +1,5 @@
 // A local human-review artifact, not an automated evidence/quality score.
-import {validateLocalDraft,describeEvidence,describeFriction,describeElement,describeReasonCheck,describeWork} from './core.mjs';
+import {validateLocalDraft,describeEvidence,describeFriction,describeElement,describeReasonCheck,describeWork,noMatchText} from './core.mjs';
 import {RUBRIC,RUBRIC_VERSION} from './rubric.mjs';
 export {RUBRIC,RUBRIC_VERSION};
 const md=s=>String(s).replace(/[\\`*_{}\[\]<>#|!]/g,'\\$&');
@@ -21,6 +21,7 @@ export function reviewPacket(draft){
  ...(context.unanswered.length?['- Not answered: '+md(context.unanswered.join(', '))]:[]),
  '',
  ...(context.confirmProblem.length||context.planNotes.length||context.alsoWatch?['## Before you build',...context.confirmProblem.map(x=>'- Check that the problem exists: '+md(x)),...context.planNotes.map(x=>'- Plan: '+md(x)),...(context.alsoWatch?['- Also watch: '+md(context.alsoWatch)]:[]),'']:[]),
+ ...(context.problemFit?.status==='no-match'?[md(noMatchText(context.problemFit)),'']:[]),
  '## Proposed measurement contract (unverified)',
  '- Primary metric: '+md(measurement.primaryMetric),
  '- Primary numerator: '+md(measurement.numerator),
@@ -48,8 +49,9 @@ export function reviewPacket(draft){
   '**Control:** '+md(idea.control),
   '**Variant:** '+md(idea.variant),
   '**Primary / secondary metric:** '+md(idea.primaryMetric)+' / '+md(idea.secondaryMetric),
-  ...(idea.tailoring.example?['**Invented example, '+md(idea.tailoring.example.about)+':** now: '+md(idea.tailoring.example.control)+'. New version: '+md(idea.tailoring.example.variant)+'. Not from any real page.']:[]),
+  ...(idea.tailoring.example?['**Invented example, '+md(idea.tailoring.example.about)+':** now: '+md(idea.tailoring.example.control)+'. New version: '+md(idea.tailoring.example.variant)+'. Not from any real page.'+(idea.tailoring.example.ownerCheck?' '+md(idea.tailoring.example.ownerCheck):'')]:[]),
   ...(idea.tailoring.matchedAnswers.length?['**Fits these answers:** '+md(idea.tailoring.matchedAnswers.join('; '))]:[]),
+  ...(idea.tailoring.role==='alternative-starting-point'?['**Role:** alternative starting point. It does not act on the problem described in the brief.']:[]),
   '**Effort estimate:** '+md(idea.effort)+' ('+md(describeWork(idea.tailoring.work).toLowerCase())+')',
   '**Rationale (assumption):** '+md(idea.rationale),
   '**Check the reason:** '+md(describeReasonCheck(idea.experiment.reasonCheck))+'. Proposed and not verified.',

@@ -108,8 +108,9 @@ Mock-only service now returns draft v3 with a trusted unverified measurement con
 
 ## Sprint 18: context in the brief
 Follows Ramsey's feedback that the drafts were acceptable but only moderately useful, and that more specific input should help. That was a usability finding, not a practitioner score.
-- [x] Five optional questions with fixed answers, no free text. Answers choose and order the templates, and respect what the team can change. Brief schema v4 and draft schema v7.
+- [x] Five optional questions with fixed answers, no free text. Answers choose and order the templates, and respect what the team can change. Brief schema v5 and draft schema v8.
 - [x] An invented example for each template and kind of offer, ways to check that the problem exists, and planning notes. Every example is labeled as invented.
 - [x] Without answers, the ideas and frozen scoring set 2 are unchanged.
-- [ ] Independent review of the matching rules and examples, then Ramsey's opinion on whether drafts are more useful.
+- [x] Corrections after the first source review: a listed level of change for every template, what to watch per goal, unchecked limits on outside text, and policy examples that keep required information in both versions.
+- [ ] Independent review of the corrections, then Ramsey's opinion on whether drafts are more useful.
 - [ ] Practitioner scoring of the context layer. Set 2 does not cover it.

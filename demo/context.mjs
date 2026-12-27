@@ -13,7 +13,7 @@ const OFFERS = freeze({
     reassure: { conversion: 'Unworn items can be sent back under our returns policy.', lead: 'We do not add you to a newsletter.' }, info: 'size and fit advice', step: 'an account sign-in before the basket',
     field: 'a phone number', use: 'stock alert', detail: 'fabric care instructions', proof: 'a genuine buyer review that mentions fit', sections: 'Fit, Fabric, Delivery',
     options: 'Choose a size and color', chosen: 'size M in blue', compare: 'warmth, weight and waterproofing', terms: 'the delivery time and the return period',
-    topics: 'Fit, Warmth, Quality', photo: 'the jacket worn by people of different heights', spec: 'Waterproof rating', watch: { conversion: 'Returns because of size or fit', lead: null }
+    topics: 'Fit, Warmth, Quality', photo: 'the jacket worn by people of different heights', spec: 'Waterproof rating', watch: { conversion: 'Returns because of size or fit', engagement: 'Visitors who open size advice several times and still leave unsure of their size', lead: null }
   },
   electronics: {
     context: 'ecommerce', label: 'Electronics or appliances', thing: 'headphones',
@@ -21,8 +21,8 @@ const OFFERS = freeze({
     after: { conversion: 'You can check delivery and warranty before you pay.', lead: 'A colleague replies by email with a quote.' },
     reassure: { conversion: 'The warranty terms are shown before you pay.', lead: 'A quote does not commit you to buying.' }, info: 'compatibility and what is in the box', step: 'an accessories screen before the basket',
     field: 'a job title', use: 'quote', detail: 'the full technical data', proof: 'a genuine buyer review that mentions battery life', sections: 'Compatibility, Battery, Warranty',
-    options: 'Choose a color and plug type', chosen: 'black with a European plug', compare: 'battery life, weight and noise reduction', terms: 'the delivery time and the warranty length',
-    topics: 'Sound, Comfort, Battery', photo: 'the headphones beside everyday objects for scale', spec: 'Battery life', watch: { conversion: 'Returns because the product did not work with the buyer\'s device', lead: 'Quote requests from private buyers' }
+    options: 'Choose a color and plug type', chosen: 'black with a European plug', compare: 'battery life, weight and noise reduction', terms: 'the delivery time and the return period',
+    topics: 'Sound, Comfort, Battery', photo: 'the headphones beside everyday objects for scale', spec: 'Battery life', watch: { conversion: 'Returns because the product did not work with the buyer\'s device', engagement: 'Questions to support about compatibility that the page should answer', lead: 'Quote requests from private buyers' }
   },
   consumable: {
     context: 'ecommerce', label: 'Food, beauty or refills', thing: 'coffee beans',
@@ -30,8 +30,8 @@ const OFFERS = freeze({
     after: { conversion: 'You can change quantity and delivery before you pay.', lead: 'We send one email when it is back in stock.' },
     reassure: { conversion: 'You can pause a repeat order from your account.', lead: 'We do not add you to a newsletter.' }, info: 'ingredients, pack size and price per unit', step: 'a repeat-order question before the basket',
     field: 'a date of birth', use: 'stock alert', detail: 'the story of the producer', proof: 'a genuine buyer review that mentions taste', sections: 'Taste, Ingredients, Delivery',
-    options: 'Choose a grind and pack size', chosen: 'whole beans in the large pack', compare: 'strength, origin and grind', terms: 'the delivery time and how to pause a repeat order',
-    topics: 'Taste, Freshness, Packaging', photo: 'the pack beside a cup for scale', spec: 'Allergen details', watch: { conversion: 'Unwanted repeat orders', lead: null }
+    options: 'Choose a grind and pack size', chosen: 'whole beans in the large pack', compare: 'strength, origin and grind', terms: 'the delivery time and whether opened packs can be returned',
+    topics: 'Taste, Freshness, Packaging', photo: 'the pack beside a cup for scale', spec: 'Allergen details', watch: { conversion: 'Unwanted repeat orders', engagement: null, lead: null }
   },
   'self-serve': {
     context: 'saas', label: 'Product people can start using alone', thing: 'a team planning tool',
@@ -41,7 +41,7 @@ const OFFERS = freeze({
     field: 'a phone number', use: 'setup guide', detail: 'the full list of integrations', proof: 'an approved quote from a team of similar size', sections: 'Planning, Reporting, Pricing',
     summary: 'A shared planning tool for small teams: what it does, what it costs and how to start.', tour: 'See how a team plans its week',
     billing: 'the trial length, the price afterwards and how to cancel', spec: 'Storage limits', security: 'where data is stored, who can open it and how it is backed up',
-    customer: 'how a small agency plans its week', feature: 'weekly planning', watch: { conversion: 'Trials that nobody uses after sign-up', lead: 'Guide requests from people who never open the product' }
+    customer: 'how a small agency plans its week', feature: 'weekly planning', watch: { conversion: 'Trials that nobody uses after sign-up', engagement: 'Visitors who open many sections and still ask support what the product does', lead: 'Guide requests from people who never open the product' }
   },
   'sales-led': {
     context: 'saas', label: 'Product sold through a demo', thing: 'payroll software',
@@ -51,7 +51,7 @@ const OFFERS = freeze({
     field: 'annual revenue', use: 'demo invitation', detail: 'the rollout timetable', proof: 'an approved customer example from the same industry', sections: 'Countries, Approvals, Integrations',
     summary: 'Payroll software for companies in several countries: what it covers, who it suits and how a demo works.', tour: 'See a payroll run from start to approval',
     billing: 'the contract length, what the price depends on and how to cancel', spec: 'Supported countries', security: 'who can see salaries, where data is stored and how access is logged',
-    customer: 'how a retailer approves monthly payroll', feature: 'payroll approval', watch: { conversion: 'Demo requests that sales rejects, and missed demos', lead: 'Demo requests that sales rejects, and missed demos' }
+    customer: 'how a retailer approves monthly payroll', feature: 'payroll approval', watch: { conversion: 'Demo requests that sales rejects, and missed demos', engagement: 'Questions to sales that the page should answer', lead: 'Demo requests that sales rejects, and missed demos' }
   },
   developer: {
     context: 'saas', label: 'Product for developers', thing: 'an address lookup service',
@@ -61,7 +61,7 @@ const OFFERS = freeze({
     field: 'a company address', use: 'reply', detail: 'the full list of error codes', proof: 'an approved example from a team that uses it', sections: 'Quick start, Limits, Pricing',
     summary: 'An address lookup service for developers: what it checks, its limits and how to send a first request.', tour: 'See a first request from start to finish',
     billing: 'the free request limit, the price above it and how to stop', spec: 'Request limits', security: 'how data is encrypted, how long it is kept and how access is logged',
-    customer: 'how a courier checks addresses before delivery', feature: 'address checks', watch: { conversion: 'Test keys that never make a successful request', lead: 'Questions that the documentation already answers' }
+    customer: 'how a courier checks addresses before delivery', feature: 'address checks', watch: { conversion: 'Test keys that never make a successful request', engagement: 'Visitors who open many documentation pages and still cannot find the request limits', lead: 'Questions that the documentation already answers' }
   },
   guide: {
     context: 'content', label: 'How-to guide or tutorial', thing: 'a bicycle repair guide',
@@ -71,7 +71,7 @@ const OFFERS = freeze({
     field: 'an age group', use: 'checklist', detail: 'the background theory', proof: 'a genuine reader comment about following the steps', sections: 'Tools, Steps, Common mistakes',
     summary: 'How to repair a slipping chain: the tools, the time it takes and each step.', next: 'Next: how to tell when a chain is worn',
     author: 'Written by a bicycle mechanic, last checked in March', source: 'the chain maker\'s manual', commercial: 'We earn a commission from the tool links on this page',
-    watch: { conversion: 'Readers who leave before the last step', lead: null }
+    watch: { conversion: 'Sign-ups that unsubscribe after the first emails', engagement: 'Readers who leave before the last step', lead: null }
   },
   comparison: {
     context: 'content', label: 'Review or comparison', thing: 'a comparison of standing desks',
@@ -81,7 +81,7 @@ const OFFERS = freeze({
     field: 'a phone number', use: 'table', detail: 'the notes for each test', proof: 'the published test method', sections: 'Overall choice, Small rooms, How we tested',
     summary: 'Standing desks compared by size, stability and noise, with a choice for small rooms.', next: 'Next: how to measure your room for a desk',
     author: 'Tested by our furniture editor, last checked in March', source: 'the measurements from the desk test', commercial: 'We earn a commission when you buy through these links',
-    watch: { conversion: 'Readers who follow a shop link without seeing how products were tested', lead: null }
+    watch: { conversion: 'Sign-ups that unsubscribe after the first emails', engagement: 'Readers who follow a shop link without seeing how products were tested', lead: null }
   },
   news: {
     context: 'content', label: 'News or newsletter', thing: 'a local news story',
@@ -91,7 +91,7 @@ const OFFERS = freeze({
     field: 'a postal address', use: 'event details', detail: 'the timeline of earlier events', proof: 'the published corrections policy', sections: 'What changed, Who it affects, What happens next',
     summary: 'The bus timetable changes in May: which routes, from when and where to find the new times.', next: 'Next: which routes change in May',
     author: 'Written by our transport reporter, updated this morning', source: 'the published council decision', commercial: 'Paid for by a transport company',
-    watch: { conversion: 'Sign-ups that unsubscribe after the first emails', lead: null }
+    watch: { conversion: 'Sign-ups that unsubscribe after the first emails', engagement: 'Readers who open more stories but leave each one within seconds', lead: null }
   }
 });
 
@@ -190,11 +190,34 @@ const ARRIVALS = freeze({
   }
 });
 
-// What the team can change, from least to most. A template needs one of these levels.
-const SCOPES = freeze({ wording: { label: 'Wording only', rank: 0 }, layout: { label: 'Wording and layout', rank: 1 }, code: { label: 'Wording, layout and code', rank: 2 } });
-const LAYOUT = ['clarity/value-proposition', 'clarity/visual-hierarchy', 'clarity/comparison', 'clarity/section-links', 'trust/verified-proof', 'trust/product-photos', 'trust/customer-example', 'effort/key-information', 'effort/expandable-detail'];
-const CODE = ['trust/review-topics', 'effort/remove-step', 'effort/reachable-action', 'effort/preserve-options', 'effort/fewer-fields', 'effort/form-guidance', 'effort/image-controls'];
-export const workFor = id => CODE.includes(id) ? 'code' : LAYOUT.includes(id) ? 'layout' : 'wording';
+// What the team can change, from least to most. A template needs one of these levels:
+// wording  edits text that is already there, in its place, such as a button label
+// text     also adds a short text, but no link, heading or new position for something else
+// layout   also adds, moves, restyles or restructures content, links, headings, tables or images
+// code     also changes how the page or a form works
+const SCOPES = freeze({
+  wording: { label: 'Change existing text only', rank: 0 }, text: { label: 'Change or add short text', rank: 1 },
+  layout: { label: 'Text, links and layout', rank: 2 }, code: { label: 'Text, layout and code', rank: 3 }
+});
+// Every template is listed. An unknown one is an error, never a small change.
+const WORK = freeze({
+  'clarity/cta-copy': 'wording', 'clarity/value-proposition': 'layout', 'clarity/visual-hierarchy': 'layout', 'clarity/product-options': 'layout',
+  'clarity/comparison': 'layout', 'clarity/section-links': 'layout', 'clarity/page-summary': 'text', 'clarity/next-topic': 'layout',
+  'clarity/tour-label': 'wording', 'clarity/form-purpose': 'text',
+  'trust/reassurance': 'text', 'trust/next-steps': 'text', 'trust/verified-proof': 'layout', 'trust/returns-terms': 'text', 'trust/billing-terms': 'text',
+  'trust/data-use': 'text', 'trust/authorship': 'text', 'trust/sources': 'layout', 'trust/disclosure': 'layout', 'trust/review-topics': 'code',
+  'trust/product-photos': 'layout', 'trust/specification-source': 'text', 'trust/security-overview': 'layout', 'trust/customer-example': 'layout',
+  'effort/remove-step': 'code', 'effort/key-information': 'layout', 'effort/reachable-action': 'code', 'effort/preserve-options': 'code',
+  'effort/fewer-fields': 'code', 'effort/form-guidance': 'code', 'effort/readable-sections': 'layout', 'effort/expandable-detail': 'code', 'effort/image-controls': 'code'
+});
+export function workFor(id) {
+  if (!Object.hasOwn(WORK, id)) throw Error('UNKNOWN_TEMPLATE');
+  return WORK[id];
+}
+
+// Wording that someone in the business is responsible for: policies, prices, privacy, security, authorship, advertising.
+const OWNED = freeze(['trust/reassurance', 'trust/returns-terms', 'trust/billing-terms', 'trust/data-use', 'trust/authorship', 'trust/disclosure', 'trust/specification-source', 'trust/security-overview']);
+const OWNER_CHECK = 'Ask the person responsible for this information to confirm the exact wording. Both versions must already show everything you are required to show. Never test leaving it out.';
 
 // [what the page might say or do now, what the new version might say or do], for one invented offer.
 const q = text => '“' + text + '”';
@@ -214,12 +237,12 @@ const EXAMPLES = freeze({
   'trust/reassurance': (o, goal) => ['Nothing is said near ' + cta(o, goal), 'A line under the button says ' + q(o.reassure[goal])],
   'trust/next-steps': (o, goal) => ['The ' + cta(o, goal) + ' button stands alone', 'A line under the button says ' + q(o.after[goal])],
   'trust/verified-proof': (o, goal) => [upper(o.proof) + ' is at the bottom of the page', 'The same item is beside ' + cta(o, goal)],
-  'trust/returns-terms': o => [upper(o.terms) + ' are on a separate page', 'One line beside the purchase button states ' + o.terms],
-  'trust/billing-terms': o => ['The terms are only in a linked document', 'One line beside the sign-up button states ' + o.billing],
+  'trust/returns-terms': o => ['The same terms are shown on the next step, before payment', 'One line beside the purchase button states ' + o.terms],
+  'trust/billing-terms': (o, goal) => ['The same terms are shown on the next step, before anyone commits', 'One line beside ' + cta(o, goal) + ' states ' + o.billing],
   'trust/data-use': o => ['The form shows only a link to the privacy policy', 'A line beside the form says ' + q('We use your details to send the ' + o.use + ', not for marketing.')],
   'trust/authorship': o => ['No author or date is shown under the headline', 'A line under the headline says ' + q(o.author)],
   'trust/sources': o => ['An important statement has no source', 'The same statement links to ' + o.source],
-  'trust/disclosure': o => ['The commercial note is at the bottom of the page', 'A label beside the headline says ' + q(o.commercial)],
+  'trust/disclosure': o => ['The required note is a line above the text', 'The same note is a label beside the headline: ' + q(o.commercial)],
   'trust/review-topics': o => ['All reviews are in one long list', 'Buttons above the list filter reviews by topic: ' + o.topics],
   'trust/product-photos': o => ['The gallery shows the product alone on a white background', 'The gallery also shows ' + o.photo],
   'trust/specification-source': o => [q(o.spec) + ' is listed without a date', q(o.spec) + ' is followed by the date it was last checked and the team that checked it'],
@@ -265,10 +288,28 @@ export function tailor({ goal, details }, id) {
   const offer = OFFERS[details.offer], pair = offer && EXAMPLES[id](offer, goal);
   return {
     matchedAnswers: matches(details, id).map(key => labelOf(key, details[key])),
+    // Only the answer about where the problem shows says what an idea is for.
+    role: details.symptom === 'unknown' ? null : SYMPTOMS[details.symptom].fits.includes(id) ? 'fits-problem' : 'alternative-starting-point',
     work: workFor(id),
-    example: pair ? { status: 'invented', about: offer.thing, control: pair[0], variant: pair[1] } : null
+    example: pair ? { status: 'invented', about: offer.thing, control: pair[0], variant: pair[1], ownerCheck: OWNED.includes(id) ? OWNER_CHECK : null } : null
   };
 }
+
+// Whether any idea acts on the place where the author says the problem shows. Text from elsewhere is not judged.
+export function problemFit({ details }, ideas) {
+  if (details.symptom === 'unknown') return null;
+  const own = ideas.every(i => i.tailoring);
+  return { answer: SYMPTOMS[details.symptom].label, status: !own ? 'not-assessed' : ideas.some(i => i.tailoring.role === 'fits-problem') ? 'matched' : 'no-match' };
+}
+
+// Template ideas are kept within what the team can change. For text from elsewhere nobody has checked that.
+export function scopeCheck({ details }, templateId) {
+  const stated = details.scope !== 'unknown';
+  return { limit: stated ? SCOPES[details.scope].label : null, status: !stated ? 'not-stated' : templateId ? 'within-limit' : 'unverified-needs-human-review' };
+}
+
+// Written for each goal. Nothing is borrowed from another goal: null means that nothing is suggested.
+export const alsoWatchFor = (offer, goal) => OFFERS[offer]?.watch[goal] ?? null;
 
 export function contextNotes({ goal, details, evidence }) {
   const symptom = SYMPTOMS[details.symptom], known = DETAILS.filter(key => details[key] !== 'unknown');
@@ -280,6 +321,6 @@ export function contextNotes({ goal, details, evidence }) {
     unanswered: DETAILS.filter(key => !known.includes(key)).map(key => QUESTIONS[key]),
     confirmProblem: checks,
     planNotes: [DEVICES[details.device]?.plan, ARRIVALS[details.arrival]?.plan].filter(Boolean),
-    alsoWatch: OFFERS[details.offer]?.watch[goal === 'lead' ? 'lead' : 'conversion'] ?? null
+    alsoWatch: alsoWatchFor(details.offer, goal)
   };
 }

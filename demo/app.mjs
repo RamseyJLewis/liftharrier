@@ -1,5 +1,5 @@
 import {reviewPacket} from './review-packet.mjs';
-import {previewBrief,approveBrief,localDraft,elementsFor,describeElement,detailsFor,describeDetail,describeWork,describeReasonCheck,countRuledOut} from './core.mjs';
+import {previewBrief,approveBrief,localDraft,elementsFor,describeElement,detailsFor,describeDetail,describeWork,noMatchText,describeReasonCheck,countRuledOut} from './core.mjs';
 const $=id=>document.getElementById(id);
 let preview=null,draft=null;
 const elt=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e;};
@@ -11,7 +11,7 @@ function showMeasurement(m){
 }
 function hideContext(){$('contextNotes').hidden=true;$('contextFields').replaceChildren();}
 function showContext(c){
- const parts=[];
+ const parts=c.problemFit?.status==='no-match'?[elt('p',noMatchText(c.problemFit))]:[];
  const list=(title,items)=>{if(!items.length)return;const ul=document.createElement('ul');ul.append(...items.map(x=>elt('li',x)));parts.push(elt('h4',title),ul);};
  list('Check that the problem exists first',c.confirmProblem);
  list('Plan the experiment around your audience',c.planNotes);
@@ -22,13 +22,13 @@ function showContext(c){
 function exampleBlock(example){
  const box=document.createElement('div'),list=document.createElement('dl');box.className='example';list.className='facts';
  list.append(elt('dt','Now'),elt('dd',example.control),elt('dt','New version'),elt('dd',example.variant));
- box.append(elt('p','Invented example: '+example.about+'. Replace it with your own wording.'),list);return box;
+ box.append(elt('p','Invented example: '+example.about+'. Replace it with your own wording.'),list,...(example.ownerCheck?[elt('p',example.ownerCheck)]:[]));return box;
 }
 function ideaCard(idea){
  const card=document.createElement('article');card.className='result';
  const heading=elt('h3',idea.priority.order+'. '+idea.title);heading.id='idea-'+idea.id;card.setAttribute('aria-labelledby',heading.id);
  const list=document.createElement('dl');list.className='facts';
- const rows=[['Variant',idea.variant],['Control',idea.control],['Metrics',idea.primaryMetric+' (primary), '+idea.secondaryMetric+' (diagnostic)'],['Estimated effort',idea.effort+' ('+describeWork(idea.tailoring.work).toLowerCase()+')'],...(idea.tailoring.matchedAnswers.length?[['Fits your answers',idea.tailoring.matchedAnswers.join('; ')]]:[]),
+ const rows=[['Variant',idea.variant],['Control',idea.control],['Metrics',idea.primaryMetric+' (primary), '+idea.secondaryMetric+' (diagnostic)'],['Estimated effort',idea.effort+' ('+describeWork(idea.tailoring.work).toLowerCase()+')'],...(idea.tailoring.matchedAnswers.length?[['Fits your answers',idea.tailoring.matchedAnswers.join('; ')]]:[]),...(idea.tailoring.role==='alternative-starting-point'?[['Role','Alternative starting point. It does not act on the problem you described.']]:[]),
   ['Confirm first',idea.experiment.prerequisite],...(idea.attribution.elements.length?[['On the page',idea.attribution.elements.map(e=>e.name+' ('+(e.status==='stated-by-author'?'you said it is there':'not confirmed')+')').join(', ')]]:[]),['Check the reason',describeReasonCheck(idea.experiment.reasonCheck)+'. Proposed and not verified.'],['Guardrail',idea.experiment.guardrail],['Next step',idea.experiment.nextStep],
   ['Based on','Template '+idea.attribution.templateId+' and the friction you selected. The rationale is an assumption. Not observed: '+idea.attribution.notObserved.join(', ')+'.']];
  list.append(...rows.flatMap(([label,value])=>[elt('dt',label),elt('dd',value)]));
