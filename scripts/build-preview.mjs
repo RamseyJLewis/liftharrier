@@ -5,10 +5,10 @@ import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-// The licenses must ship with the fonts.
+// The fonts are inside instrument.css, and their licenses must ship with it.
 export const previewFiles = [
   'index.html', 'instrument.css', 'tool.css', 'lift.css', 'app.mjs', 'core.mjs', 'context.mjs', 'rubric.mjs', 'templates.mjs', 'text-policy.mjs', 'review-packet.mjs', 'evidence-scale.mjs', 'harrier-icon.png',
-  'barlow-latin-400-normal.woff2', 'barlow-latin-500-normal.woff2', 'barlow-latin-600-normal.woff2', 'ibm-plex-mono-latin-400-normal.woff2', 'barlow-ofl.txt', 'ibm-plex-mono-ofl.txt',
+  'barlow-ofl.txt', 'ibm-plex-mono-ofl.txt',
 ].map(name => ['demo/' + name, name]);
 export async function buildPreview(output = join(root, 'dist-preview')) {
   const entries = [];
