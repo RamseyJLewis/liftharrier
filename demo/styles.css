@@ -19,7 +19,7 @@
 .layout{gap:24px} .panel h2{margin-bottom:18px}
 pre{font-size:13px;line-height:1.65} details summary{cursor:pointer;color:var(--ice);font-weight:550;padding:5px 0}
 details pre{margin-top:10px}
-.bar span:not(.brand-mark){color:var(--dim)}
+.bar .stage{color:var(--dim)}
 @media(max-width:760px){.panel{padding:18px}.layout{gap:16px}}
 
 /* Harrier CX 0.3.0 local brand artwork. */
@@ -51,3 +51,11 @@ details pre{margin-top:10px}
 .example{margin-top:12px;border-left:3px solid var(--signal);padding:2px 0 2px 14px;font-size:14px}
 .example .facts{margin:6px 0 0}
 #resultsTitle{scroll-margin-top:16px}
+
+/* Suite header, the same on every product: home link and the four tools. */
+.brand{text-decoration:none;color:var(--ice);min-height:44px}.brand:hover{text-decoration:underline;text-underline-offset:4px}
+.suite-nav{margin:0 auto 0 14px}.suite-nav ul{display:flex;flex-wrap:wrap;gap:0 20px;list-style:none;margin:0;padding:0}
+.suite-nav a,.suite-nav [aria-current]{display:flex;align-items:center;min-height:44px;font-size:14px;color:var(--mist);text-decoration:none;border-bottom:2px solid transparent}
+.suite-nav a:hover{text-decoration:underline;text-underline-offset:4px}.suite-nav [aria-current]{color:var(--ice);border-bottom-color:currentColor}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:760px){.suite-nav{order:3;width:100%;margin-left:0}.suite-nav ul{gap:0 16px}}
