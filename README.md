@@ -1,7 +1,5 @@
 # LiftHarrier
 
-![LiftHarrier product mark](demo/product-mark.png)
-
 **Better experiments start with better hypotheses.**
 
 LiftHarrier is an experiment ideation and review tool for CRO, personalization and product teams. It turns a structured brief into testable proposals with a control, variant, rationale, measurement plan and guardrails.

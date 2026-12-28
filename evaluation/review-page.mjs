@@ -16,7 +16,7 @@ const names = {
 };
 
 export async function reviewPage(corpus, reviewer = 'R1') {
-  const [template, app, csv, progress, base, extra] = await Promise.all([read('./review-page.html'), read('./review-app.js'), read('./csv.mjs'), read('./progress.mjs'), read('../demo/styles.css'), read('./review-page.css')]);
+  const [template, app, csv, progress, base, extra] = await Promise.all([read('./review-page.html'), read('./review-app.js'), read('./csv.mjs'), read('./progress.mjs'), read('./review-base.css'), read('./review-page.css')]);
   // The page uses the importer's own CSV code. Only the export keyword is removed from these modules.
   const script = (csv + progress).replace(/^export /gm, '') + app, style = base + extra;
   if (/^\s*(?:import|export)\b/m.test(script) || /<\/script/i.test(script) || /<\/style/i.test(style)) throw Error('UNSAFE_REVIEW_PAGE');

@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import {runBrowserChecks} from './browser-harness.mjs';
 await runBrowserChecks(async b=>{
- assert.ok(await b.evaluate('return document.images.length > 0 && [...document.images].every(i=>i.complete && i.naturalWidth>0 && i.getAttribute("alt")==="")'));
+ assert.ok(await b.evaluate('return document.fonts.ready.then(()=>["400","500","600"].every(w=>document.fonts.check(w+" 16px Barlow")&&[...document.fonts].some(f=>f.family.includes("Barlow")&&f.weight===w&&f.status==="loaded")))'));
  assert.ok(await b.evaluate('return document.querySelector("link[rel=icon]")?.getAttribute("href")?.endsWith(".png") === true'));
  assert.equal(await b.evaluate('return getComputedStyle(document.body).backgroundColor'),'rgb(16, 24, 32)');
- assert.equal(await b.evaluate('return getComputedStyle(document.querySelector(".primary")).backgroundColor'),'rgb(223, 191, 136)');
- assert.equal(await b.evaluate('return getComputedStyle(document.querySelector(".primary")).color'),'rgb(16, 24, 32)');
  assert.equal(await b.disabled('#approved'),true);assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);assert.equal(await b.hidden('#measurementPlan'),true);
  await b.accessible('start, desktop');
  await b.focus('#preview');await b.keyboard('\uE007');assert.equal(await b.disabled('#approved'),false);assert.equal(await b.disabled('#generate'),true);
  const preview=JSON.parse(await b.read('#previewOutput'));assert.equal(preview.schema,'harrier-ideate-brief/5');assert.equal(preview.source,'synthetic-fixture');assert.equal(Object.keys(preview.brief).length,6);assert.deepEqual(preview.brief.elements,{cta:'unknown',options:'unknown'});
  await b.focus('#approved');await b.keyboard(' ');assert.equal(await b.disabled('#generate'),false);
+ assert.deepEqual(await b.evaluate('const s=getComputedStyle(document.querySelector("#generate"));return [s.backgroundColor,s.color]'),['rgb(237, 241, 242)','rgb(16, 24, 32)']);
  await b.click('#generate');assert.equal(await b.count('#ideas article'),3);assert.match(await b.read('#status'),/no AI call/);assert.equal(await b.evaluate('return document.activeElement.id'),'resultsTitle');
  const draft=JSON.parse(await b.download('#export','liftharrier-draft.json'));assert.equal(draft.schema,'harrier-ideate-draft/8');assert.equal(draft.mode,'offline-template');assert.equal(draft.ideas.length,3);assert.equal(draft.measurement.status,'proposed-unverified');assert.match(draft.measurement.denominator,/randomized participants/);assert.equal(await b.hidden('#measurementPlan'),false);
  const packet=await b.download('#exportReview','liftharrier-review.md');assert.match(packet,/UNREVIEWED/);assert.doesNotMatch(packet,/\bundefined\b/i);assert.match(packet,/Proposed measurement contract/);assert.equal((packet.match(/- \[ \]/g)||[]).length,18);
@@ -18,6 +17,7 @@ await runBrowserChecks(async b=>{
  await b.set('#evidence','analytics');assert.equal(await b.disabled('#approved'),true);assert.equal(await b.count('#ideas article'),0);
  await b.set('#goal','lead');assert.equal(await b.disabled('#approved'),true);assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);assert.equal(await b.disabled('#exportReview'),true);assert.equal(await b.count('#ideas article'),0);assert.equal(await b.hidden('#measurementPlan'),true);
  await b.click('#preview');await b.click('#approved');await b.click('#generate');assert.match(await b.read('#ideas'),/Lead completion rate/);assert.match(await b.read('#ideas'),/analytics show where/);assert.match(await b.read('#measurementFields'),/successful lead submission/);await b.click('#measurementPlan summary');assert.equal(await b.evaluate('return document.querySelector("#measurementPlan").open'),true);
+ assert.deepEqual(await b.evaluate('return [...new Set([...document.querySelectorAll("#ideas .hx-scale text")].map(t=>getComputedStyle(t).fill))].sort()'),['rgb(16, 24, 32)','rgb(68, 86, 95)']);assert.equal(await b.evaluate('return getComputedStyle(document.querySelector("#ideas article")).backgroundColor'),'rgb(251, 252, 252)');
  await b.accessible('results, desktop');await b.screenshot('ideate-desktop');await b.evaluate('document.querySelector("#measurementPlan").scrollIntoView({block:"center"})');await b.screenshot('ideate-detail');await b.evaluate('document.querySelector("#ideas").scrollIntoView({block:"start"})');await b.screenshot('ideate-cards');await b.viewport(390,844,true);await b.layout(390);await b.accessible('results, mobile');await b.viewport(320,844,true);await b.layout(320);await b.accessible('results, 320 px');await b.viewport(390,844,true);await b.screenshot('ideate-mobile');await b.evaluate('document.querySelector("#ideas").scrollIntoView({block:"start"})');await b.screenshot('ideate-cards-mobile');
  await b.click('#approved');assert.equal(await b.disabled('#generate'),true);assert.equal(await b.disabled('#export'),true);
  // Page elements change with the brief, rule ideas out, and can rule out every idea.
@@ -43,7 +43,7 @@ await runBrowserChecks(async b=>{
  await b.evaluate('document.querySelector("#ideas").scrollIntoView({block:"start"})');await b.screenshot('ideate-context-mobile');await b.viewport(320,844,true);await b.layout(320);await b.viewport(1280,900);
  // A stated problem that no usable template acts on.
  await b.set('#friction','trust');await b.set('#detail-symptom','worried-data');await b.set('#element-form','absent');await b.click('#preview');await b.click('#approved');await b.click('#generate');
- assert.match(await b.read('#contextNotes'),/No template that you can use acts on/);assert.match(await b.read('#ideas'),/Alternative starting point/);await b.accessible('no matching idea');await b.set('#element-form','unknown');await b.set('#friction','clarity');await b.set('#detail-symptom','no-action');
+ assert.match(await b.read('#fit'),/No template that you can use acts on/);assert.ok(await b.evaluate('return Boolean(document.querySelector("#fit").compareDocumentPosition(document.querySelector("#ideas"))&Node.DOCUMENT_POSITION_FOLLOWING)'));assert.match(await b.read('#ideas'),/Alternative starting point/);await b.accessible('no matching idea');await b.set('#element-form','unknown');await b.set('#friction','clarity');await b.set('#detail-symptom','no-action');
  await b.set('#context','content');assert.equal(await b.evaluate('return document.querySelector("#detail-offer").value'),'unknown');assert.equal(await b.evaluate('return document.querySelector("#detail-symptom").value'),'no-action');assert.equal(await b.count('#ideas article'),0);assert.equal(await b.hidden('#contextNotes'),true);
  console.log('Ideate: explicit approval, keyboard controls, three templates, JSON download, edit/revoke invalidation, mobile layout.');
 });
