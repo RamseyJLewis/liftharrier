@@ -15,10 +15,9 @@ textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--control
 #items{padding:0}
 #answerBody{margin-top:var(--space-6)}#answerBody>*+*{margin-top:var(--space-4)}#answerBody h3:not(.step){margin:0;font:600 19px/25px var(--font-sans)}#answerBody .step{margin-top:0;scroll-margin-top:var(--space-4)}
 #personChecks>*+*{margin-top:var(--space-3)}
-.card-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;padding:0 var(--space-6) var(--space-5)}
+.hx-reading>.card-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center;padding-block:var(--space-5)}
 .item-fields{display:grid;gap:var(--space-4);width:100%}
 .hx-reading .approval{width:100%}.hx-reading .approval input{accent-color:var(--ink)}
 .item-id{font:400 14px/20px var(--font-mono)}
 .open-file{max-width:420px}
-@media(max-width:760px){.card-actions{padding-inline:var(--space-5)}}
 @media(forced-colors:active){textarea{border-color:CanvasText}}

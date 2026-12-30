@@ -26,7 +26,7 @@ function choice(id, label, options, kept) {
 }
 const page = () => ({ context: $('context').value, goal: $('goal').value });
 const valuesIn = id => Object.fromEntries([...$(id).querySelectorAll('select')].map(s => [s.id, s.value]));
-const LEVELS = [['', 'Not a problem, or not sure'], ['none', 'I think so, without evidence'], ['qualitative', 'Yes, from interviews or a usability review'], ['analytics', 'Yes, from analytics'], ['prior-test', 'Yes, from an earlier experiment']];
+const LEVELS = [['', 'Not a problem, or not sure'], ['none', 'I think so, without evidence'], ['qualitative', 'Yes, from interviews or user tests'], ['analytics', 'Yes, from analytics'], ['prior-test', 'Yes, from an earlier experiment']];
 const markedProblems = () => Object.fromEntries(problemsFor(page()).map(p => [p.value, $('problem-' + p.value).value]).filter(([, level]) => level));
 function showElements() {
   const kept = valuesIn('elementFields'), keys = elementsAsked(page(), markedProblems());
