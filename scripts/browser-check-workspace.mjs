@@ -28,6 +28,17 @@ try {
     await b.set('#' + last, 'no'); assert.equal(await b.count('#ideas article'), n - 1); assert.equal(await b.hidden('#setAside'), false); assert.ok((await b.read('#setAsideList')).includes(title)); assert.equal(await b.active(), last); assert.match(await b.read('#status'), /was set aside/); await b.accessible('an idea set aside');
     await b.set('#' + last, 'yes'); assert.equal(await b.hidden('#setAside'), true); assert.equal(await b.count('#ideas article'), n); assert.equal(await b.active(), last); await b.set('#' + last, '');
     await b.set('#seen-clarity-cta-copy', 'yes'); assert.match(await b.read('#ideas article'), /You say this is true on your page/);
+    // Another button text, a cleared text, a changed element, goal or problem must not carry the old answer along.
+    const cta = '#seen-clarity-cta-copy', answered = () => b.evaluate('return document.querySelector(arguments[0])?.value ?? null', cta), show = () => b.click('#brief button[type=submit]');
+    const fresh = async why => { await show(); assert.equal(await answered(), '', why); assert.doesNotMatch(await b.read('#ideas'), /You say this is true/, why); await b.click('#writePrompt'); assert.doesNotMatch(await b.read('#prompt'), /True on this page/, why); await b.set(cta, 'yes'); assert.match(await b.read('#ideas article'), /You say this is true/, why); };
+    await b.click('#ideas article .card-actions button'); await b.set('#fact-action', 'Download the pricing guide'); assert.match(await b.read('#status'), /asked again what is true/); await fresh('new button text');
+    await b.click('[data-view=backlog]'); assert.match(await b.read('#items'), /A second person confirmed this/); await b.evaluate('const x=()=>document.querySelector("#items .card-actions button:last-child").click();x();x()'); await b.click('[data-view=ideas]'); await show();
+    await b.set('#fact-action', ''); await b.set('#fact-action', 'Submit'); await fresh('cleared and typed again');
+    await b.set('#element-form', 'unknown'); await b.set('#element-form', 'present'); await fresh('changed element');
+    await b.set('#goal', 'conversion'); await b.set('#goal', 'lead'); await b.set('#problem-errors', 'qualitative'); await b.set('#problem-worried-data', 'none'); await b.set('#element-form', 'present'); await b.set('#fact-form', 'Name, work email, phone, company size'); await fresh('changed goal');
+    await b.set('#problem-no-action', ''); await b.set('#problem-no-action', 'analytics'); await fresh('changed problem');
+    await b.set(cta, 'no'); await b.set('#fact-action', 'Start'); await show(); assert.equal(await b.hidden('#setAside'), true); await b.set('#fact-action', 'Submit'); await show(); await b.set(cta, 'yes');
+    await b.set('#situation-device', 'both'); await b.set('#situation-device', 'phone'); await show(); assert.equal(await answered(), 'yes', 'a device answer says nothing about the page text');
     await b.accessible('ideas, desktop'); await shot('workspace-words', '#factFields'); await shot('workspace-ideas', '.hx-masthead'); await shot('workspace-card', '#ideas');
     await b.evaluate('[...document.querySelectorAll("#ideas article .card-actions button")].slice(0,2).forEach(x=>x.click())'); assert.equal(await b.read('#backlogCount'), '2');
 

@@ -41,7 +41,9 @@ In each case the browser has already given the text to the extension. The extens
 
 Each selection arrives with the page's address. The first one sets the page for the session, and every later one must match it. The address stays in memory, is only compared, and never reaches a field, file, log or prompt. The window shows the site's name, so the person knows which page the words belong to.
 
-There is no later read, so a page change can't cause a wrong one. Words that were already chosen stay, marked as copied before the change. Closing the window ends the session and drops the address.
+The whole address counts, including the parts after `?` and `#`. It is never shortened or tidied, because that could join two different pages.
+
+There is no later read, so a page change can't cause a wrong one. Words that were already chosen stay visible, marked as taken from the earlier page. They can't be used for new ideas or prompts until the person starts a new session and reviews them again. Closing the window ends the session and drops the address.
 
 ### Permissions
 
@@ -96,13 +98,10 @@ What each tool may receive stays separate. LiftHarrier gets selected words. Sign
 - **Same result:** selected words give the same ideas as the same words typed by hand.
 - **Access:** keyboard, screen reader, zoom and narrow width.
 
+The menu's real behavior has to be tested on made-up pages before a prototype is approved: what the browser hands over with a selection, whether fields and frames are recognized every time, and what arrives after an address change. The browser may pass on text or extra details before LiftHarrier can refuse them.
+
 Not verified yet: whether the browser cuts long selections, how line breaks arrive, whether the menu works in every place where text can be selected, and Firefox and Safari.
 
-## Decisions for the reviewer
+## Review so far
 
-1. Accept selected words as the only thing LiftHarrier may receive from a page, and drop the five structural answers of revision 1?
-2. Accept the menu, which needs no page script, before the button?
-3. Accept that chosen words stay after a page change, because nothing is read again?
-4. Is comparing the full address right, or may the part after `?` differ?
-
-Ramsey decides how LiftHarrier sits next to the page, from rendered options. Reading any real page and publishing an extension need separate approval.
+The independent review of December 30, 2026 prefers selected words only, with the menu first, and asked for the stricter address and page-change rules above. It accepts no extension code. Ramsey decides how LiftHarrier sits next to the page, from rendered options. Reading any real page and publishing an extension need separate approval.

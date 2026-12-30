@@ -43,6 +43,13 @@ export function factsAsked(page) {
 }
 // What each idea assumes about the page, as statements that the person can call true or not true.
 export const assumptionsFor = (page, problems) => [...new Set(problemsFor(page).filter(p => Object.hasOwn(problems, p.value)).flatMap(p => eligibleIds(base(page, p.friction))))].map(id => ({ templateId: id, text: template[id].requires }));
+// A yes or no holds only for the page facts it was given for. Any change to the page type, goal, copied words or
+// elements drops every answer. A changed problem drops the answers that are no longer asked, so they can't return unseen.
+export function keepSeen(seen, changed, page, problems) {
+  if (!/^(?:problem|situation)-/.test(changed)) return {};
+  const asked = assumptionsFor(page, problems).map(a => a.templateId);
+  return Object.fromEntries(Object.entries(seen).filter(([id]) => asked.includes(id)));
+}
 const copied = (ctx, element) => Object.keys(ctx.page).some(key => ctx.page[key] && PAGE_FACTS[key].shows === element);
 
 // Copied words prove that the element exists.
@@ -91,7 +98,7 @@ function reasonsFor(o) {
     'It acts on ' + plural(o.problems.length, 'problem', 'problems') + ' you marked',
     ...(o.matches ? ['It suits how people use or reach the page'] : []),
     ...(o.facts.length ? ['You copied wording that it would change or depend on: ' + o.facts.map(f => f.label.toLowerCase()).join(', ')] : []),
-    ...(o.seen ? [] : [needed.length ? (confirmed ? 'You confirmed what it needs on the page' : 'Still to confirm on the page: ' + needed.filter(n => !n.confirmed).map(n => n.label.toLowerCase()).join('; ')) : 'It needs nothing in particular on the page']),
+    ...(o.seen ? [] : [needed.length ? (confirmed ? 'You showed that this is on the page: ' + needed.map(n => n.label.toLowerCase()).join('; ') : 'Still to confirm on the page: ' + needed.filter(n => !n.confirmed).map(n => n.label.toLowerCase()).join('; ')) : 'It needs nothing in particular on the page']),
     'Estimated effort: ' + o.idea.effort + ' (' + describeWork(o.idea.tailoring.work).toLowerCase() + ')'
   ];
 }

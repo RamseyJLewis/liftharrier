@@ -156,7 +156,7 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 
 **Context.** Ideas from templates stay general unless they start from the target page. Each template already names what it assumes about the page.
 
-**Decision.** Ask for the wording that an idea would change or depend on, copied by the person. Copied words prove that their page element exists. Let the person say whether each assumption is true. "Yes" ranks after evidence and before the number of problems. "No" sets the idea aside, where it can be brought back. One fixed list marks button labels that fit almost any button. It gives a reason to look and doesn't change the order. The prompt for the person's own AI chat contains the same words and statements.
+**Decision.** Ask for the wording that an idea would change or depend on, copied by the person. Copied words prove that their page element exists. Let the person say whether each assumption is true. "Yes" ranks after evidence and before the number of problems. "No" sets the idea aside, where it can be brought back. One fixed list marks button labels that fit almost any button. It gives a reason to look and doesn't change the order. A yes or no holds only for the facts it was given for: changing the page type, goal, copied words or elements drops all of them, and a changed problem drops those that are no longer asked. Saved backlog items keep their own state. The prompt for the person's own AI chat contains the same words and statements.
 
 **Consequence.** Ideas, tickets and prompts quote the page. LiftHarrier still sees nothing itself, and the person's answers can be wrong. The context, backlog, ticket and portable prompt formats move to version 2. Files from version 1 were never released and are refused.
 

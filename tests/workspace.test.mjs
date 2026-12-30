@@ -4,7 +4,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONTEXTS, EVIDENCE_LEVELS, GOALS, PROPOSAL_LIMITS } from '../demo/core.mjs';
-import { CONTEXT_SCHEMA, PAGE_FACTS, assumptionsFor, elementsAsked, factsAsked, factsFor, opportunities, problemsFor, situationFor, validateContext } from '../demo/opportunities.mjs';
+import { CONTEXT_SCHEMA, PAGE_FACTS, assumptionsFor, elementsAsked, factsAsked, factsFor, keepSeen, opportunities, problemsFor, situationFor, validateContext } from '../demo/opportunities.mjs';
 import { ANSWER_FORMAT, MAX_ANSWER_BYTES, MAX_PROPOSALS, portablePrompt, readAnswer, requestCode } from '../demo/portable.mjs';
 import { MAX_ITEMS, addImportedIdea, addTemplateIdea, moveItem, parseBacklog, removeItem, serializeBacklog, ticket, ticketsJson, ticketsMarkdown, updateItem } from '../demo/backlog.mjs';
 import { ownTextProblem } from '../demo/plain-data.mjs';
@@ -78,6 +78,13 @@ test('what the person saw on the page moves an idea up or sets it aside, and rea
   const added = ticket(addTemplateIdea([], { ...ctx, seen: { [last]: 'yes' } }, last)[0]); assert.deepEqual(added.seenOnPage, [said(last)]); assert.match(added.checks[1], /^A second person confirmed/); assert.throws(() => addTemplateIdea([], { ...ctx, seen: { [last]: 'no' } }, last), /INVALID_BACKLOG/);
   assert.match(opportunities(make({ page: { action: 'SUBMIT' } })).ideas.find(i => i.templateId === 'clarity/cta-copy').reasons.join(' '), /“SUBMIT” is a general label/); assert.doesNotMatch(opportunities(make({ page: { action: 'Get my demo' } })).ideas.flatMap(i => i.reasons).join(' '), /general label/);
   assert.notEqual(requestCode(ctx), requestCode({ ...ctx, seen: { [last]: 'yes' } }));
+});
+
+test('an answer about the page does not outlive the page facts it was given for', () => {
+  const p = { context: 'saas', goal: 'lead' }, problems = { 'no-action': 'analytics', errors: 'none' }, seen = { 'clarity/cta-copy': 'yes', 'effort/form-guidance': 'no' };
+  for (const id of ['context', 'goal', ...factsAsked(p).map(k => 'fact-' + k), ...elementsAsked(p, problems).map(k => 'element-' + k), 'something-new']) assert.deepEqual(keepSeen(seen, id, p, problems), {}, id);
+  for (const id of ['situation-device', 'situation-scope', 'problem-errors']) assert.deepEqual(keepSeen(seen, id, p, problems), seen, id);
+  const without = keepSeen(seen, 'problem-errors', p, { 'worried-data': 'none' }); assert.deepEqual(without, {}); assert.deepEqual(keepSeen(without, 'problem-errors', p, problems), {});
 });
 
 test('a long page text is copied into the backlog whole or not at all', () => {

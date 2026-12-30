@@ -1,6 +1,6 @@
 // The unreleased workspace page. All rules live in the modules below. This file only shows them.
 import { describeElement, describeReasonCheck } from './core.mjs';
-import { CONTEXT_SCHEMA, ORDER_RULES, PAGE_FACTS, assumptionsFor, elementsAsked, factsAsked, opportunities, problemsFor, situationFor, validateContext } from './opportunities.mjs';
+import { CONTEXT_SCHEMA, ORDER_RULES, PAGE_FACTS, assumptionsFor, elementsAsked, factsAsked, keepSeen, opportunities, problemsFor, situationFor, validateContext } from './opportunities.mjs';
 import { ASSISTANTS, MAX_ANSWER_BYTES, portablePrompt, readAnswer } from './portable.mjs';
 import { MAX_BACKLOG_BYTES, OWN_FIELDS, STATUSES, addImportedIdea, addTemplateIdea, moveItem, parseBacklog, removeItem, serializeBacklog, ticket, ticketsJson, ticketsMarkdown, updateItem } from './backlog.mjs';
 import { ownTextProblem, tidy } from './plain-data.mjs';
@@ -16,7 +16,7 @@ const bullets = items => { const ul = elt('ul'); ul.className = 'hx-list'; ul.ap
 const button = (text, act, label) => { const b = elt('button', text, { type: 'button', ...(label ? { 'aria-label': label } : {}) }); b.className = 'hx-btn'; b.addEventListener('click', act); return b; };
 const OWN_PROBLEMS = { TOO_LONG: 'is too long', HIDDEN_TEXT: 'has hidden characters', CONTACT_OR_LINK: 'has a web address, an email address or an @ sign', LONG_NUMBER: 'has a long number that may belong to a person', LOOKS_LIKE_A_KEY: 'has a long code that may be a key', INVALID_TEXT: 'is not text' };
 
-let items = [], unsaved = false, seen = {}, shown = null, prompt = null, answer = null;
+let items = [], unsaved = false, seen = {}, askAgain = false, shown = null, prompt = null, answer = null;
 
 /* The form */
 function field(id, label, control) { control.id = id; const l = elt('label', label); l.htmlFor = id; return box('hx-field', l, control); }
@@ -61,17 +61,21 @@ function readForm() {
 }
 function formError(id, error) { say(id, error.text ?? 'Check your answers on this page.', true); const closed = error.input?.closest('details:not([open])'); if (closed) closed.open = true; error.input?.focus(); }
 
+function edited(id) {
+  const before = Object.keys(seen).length; seen = keepSeen(seen, id, page(), markedProblems()); askAgain ||= Object.keys(seen).length < before;
+  if (shown || prompt || answer) clearResults(true);
+}
 // Any edit makes earlier ideas, the prompt and an imported answer out of date.
 function clearResults(changed) {
   const had = shown || prompt || answer; shown = null; clearPrompt();
   $('ideasBody').hidden = true; $('ideas').replaceChildren();
-  say('status', changed && had ? 'Your answers changed. Choose “Show ideas” again.' : ''); say('chatStatus', changed && had ? 'Your answers changed. Write the prompt again.' : '');
+  say('status', changed && had ? 'Your answers changed. Choose “Show ideas” again.' + (askAgain ? ' You will be asked again what is true on your page.' : '') : ''); if (!changed) askAgain = false; say('chatStatus', changed && had ? 'Your answers changed. Write the prompt again.' : '');
 }
 function clearPrompt() { prompt = null; $('prompt').textContent = 'No prompt yet.'; $('promptChecked').checked = false; $('promptChecked').disabled = true; $('copyPrompt').disabled = $('savePrompt').disabled = true; clearAnswer(); }
 function clearAnswer() { answer = null; $('answerBody').hidden = true; $('imported').replaceChildren(); $('rejected').replaceChildren(); }
 
-$('brief').addEventListener('change', e => { if (e.target.id === 'context') seen = {}; if (['context', 'goal'].includes(e.target.id)) showForm(); else if (e.target.id.startsWith('problem-')) showElements(); clearResults(true); });
-$('brief').addEventListener('input', e => { if (e.target.id.startsWith('fact-') && (shown || prompt)) clearResults(true); });
+$('brief').addEventListener('change', e => { if (['context', 'goal'].includes(e.target.id)) showForm(); else if (e.target.id.startsWith('problem-')) showElements(); edited(e.target.id); });
+$('brief').addEventListener('input', e => { if (e.target.id.startsWith('fact-')) edited(e.target.id); });
 $('brief').addEventListener('submit', e => {
   e.preventDefault(); clearResults(false); showView('ideas');
   let ctx; try { ctx = readForm(); } catch (error) { return formError('status', error); }
