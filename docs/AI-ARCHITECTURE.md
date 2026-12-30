@@ -26,6 +26,8 @@ flowchart LR
 | `server/ideate-service.ts` | Checks identity, size, quota, concurrency and time | Real authentication and a host with its own limits |
 | `server/ai/contract.ts` | Provider interface with fixed error codes | A reviewed adapter for each provider |
 | `server/ai/prompt.ts` | Builds the prompt from fixed strings | Prompt review and a new version for each change |
+| `demo/proposal-prompt.mjs` | Rules shared with the prompt for a person's own chat | The same review |
+| `server/ai/provider-choice.ts` | Picks one mock model from a fixed list, without fallback | Approved providers |
 | `server/ai/quota.ts` | Sliding 60-second request limits | A store shared by all instances |
 | `server/ai/budget.ts` | Reserves and settles cost in micro-dollars | An atomic shared ledger |
 | `server/ai/stop.ts` | Records an automatic stop | A shared stop flag |

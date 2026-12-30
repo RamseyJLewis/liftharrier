@@ -9,7 +9,8 @@
     "test": "node --test tests/*.test.mjs",
     "typecheck": "tsc --project tsconfig.json",
     "build": "node scripts/build-preview.mjs",
-    "test:browser": "node scripts/browser-check.mjs && node scripts/browser-check-review.mjs"
+    "test:browser": "node scripts/browser-check.mjs && node scripts/browser-check-review.mjs",
+    "test:workspace": "node scripts/browser-check-workspace.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.5",

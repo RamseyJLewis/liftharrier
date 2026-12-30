@@ -114,3 +114,12 @@ Follows Ramsey's feedback that the drafts were acceptable but only moderately us
 - [x] Corrections after the first source review: a listed level of change for every template, what to watch per goal, unchecked limits on outside text, and policy examples that keep required information in both versions.
 - [ ] Independent review of the corrections, then Ramsey's opinion on whether drafts are more useful.
 - [ ] Practitioner scoring of the context layer. Set 2 does not cover it.
+
+## Sprint 19: from ideas to tickets
+Follows the shared goal of a complete MVP journey. The page is separate and unreleased, and the public package is unchanged. What is still open is in the [MVP checklist](docs/MVP-CHECKLIST.md).
+- [x] Several problems on one page, each with its own evidence, and short facts in the person's own words.
+- [x] Ideas for all marked problems, in an order with visible reasons.
+- [x] A backlog with own wording, saved to a file and opened again. Tickets as Markdown and JSON.
+- [x] A prompt for the person's own AI chat, and an import that checks the answer. One set of rules shared with the mock gateway.
+- [x] Mock choice of provider and model, and a [proposed design for own API keys](docs/BYOM-DESIGN.md).
+- [ ] Independent review, a try with real chats, Ramsey's walkthrough and practitioners' judgment.

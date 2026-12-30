@@ -86,6 +86,8 @@ Drafts use the schema `harrier-ideate-draft/8`.
 - [Private beta readiness](docs/PRIVATE-BETA.md): open gates and a moderator checklist, with separate [tester tasks](docs/BETA-TESTER-TASKS.md), a [founder session](docs/FOUNDER-SESSION.md) and a [practitioner handoff](docs/PRACTITIONER-HANDOFF.md)
 - [Product evaluation](docs/PRODUCT-EVALUATION.md): scoring page, rubric and release criterion
 - [AI architecture](docs/AI-ARCHITECTURE.md): gateway, cost controls and what a provider would need
+- [MVP checklist](docs/MVP-CHECKLIST.md): what works, including the unreleased workspace, and what is open
+- [Bring your own model](docs/BYOM-DESIGN.md): use your own AI chat, and a proposed design for API keys
 - [Agent skill](docs/AGENT-SKILL.md): optional package, with Agensi as a possible channel after the MVP
 - [Design and contribution rules](AGENTS.md) and [deployment boundaries](DEPLOYMENT.md)
 
