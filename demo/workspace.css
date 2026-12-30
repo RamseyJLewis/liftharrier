@@ -21,5 +21,8 @@ textarea{width:100%;min-width:0;padding:10px 12px;border:1px solid var(--control
 .item-id{font:400 14px/20px var(--font-mono)}
 .open-file{max-width:420px}
 @media(forced-colors:active){textarea{border-color:CanvasText}}
-#setAside{max-width:75ch}.set-aside{display:grid;gap:var(--space-4);margin:var(--space-4) 0 0;padding:0;list-style:none}.set-aside li{display:grid;gap:var(--space-2);padding-top:var(--space-4);border-top:1px solid var(--control-line-dark)}
+#setAside{max-width:75ch;margin-top:var(--space-6)}#setAside>p{margin-top:var(--space-2)}.set-aside{display:grid;gap:var(--space-4);margin:var(--space-4) 0 0;padding:0;list-style:none}.set-aside li{display:grid;gap:var(--space-2);padding-top:var(--space-4);border-top:1px solid var(--control-line-dark)}
 .hx-part .hx-field+p{margin-top:var(--space-3)}
+/* A button that can't be used yet looks different without relying on color alone. */
+.hx-btn:disabled,.hx-btn[aria-disabled=true]{border-style:dashed;background:transparent;color:var(--on-dark-muted);cursor:not-allowed}.hx-sheet .hx-btn[aria-disabled=true]{color:var(--ink-muted)}
+@media(forced-colors:active){.hx-btn:disabled,.hx-btn[aria-disabled=true]{color:GrayText;border-color:GrayText}}
