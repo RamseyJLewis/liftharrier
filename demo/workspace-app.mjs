@@ -1,6 +1,6 @@
 // The unreleased workspace page. All rules live in the modules below. This file only shows them.
 import { describeElement, describeReasonCheck } from './core.mjs';
-import { CONTEXT_SCHEMA, ORDER_RULES, PAGE_FACTS, elementsAsked, opportunities, problemsFor, situationFor, validateContext } from './opportunities.mjs';
+import { CONTEXT_SCHEMA, ORDER_RULES, PAGE_FACTS, assumptionsFor, elementsAsked, factsAsked, opportunities, problemsFor, situationFor, validateContext } from './opportunities.mjs';
 import { ASSISTANTS, MAX_ANSWER_BYTES, portablePrompt, readAnswer } from './portable.mjs';
 import { MAX_BACKLOG_BYTES, OWN_FIELDS, STATUSES, addImportedIdea, addTemplateIdea, moveItem, parseBacklog, removeItem, serializeBacklog, ticket, ticketsJson, ticketsMarkdown, updateItem } from './backlog.mjs';
 import { ownTextProblem, tidy } from './plain-data.mjs';
@@ -16,7 +16,7 @@ const bullets = items => { const ul = elt('ul'); ul.className = 'hx-list'; ul.ap
 const button = (text, act, label) => { const b = elt('button', text, { type: 'button', ...(label ? { 'aria-label': label } : {}) }); b.className = 'hx-btn'; b.addEventListener('click', act); return b; };
 const OWN_PROBLEMS = { TOO_LONG: 'is too long', HIDDEN_TEXT: 'has hidden characters', CONTACT_OR_LINK: 'has a web address, an email address or an @ sign', LONG_NUMBER: 'has a long number that may belong to a person', LOOKS_LIKE_A_KEY: 'has a long code that may be a key', INVALID_TEXT: 'is not text' };
 
-let items = [], unsaved = false, shown = null, prompt = null, answer = null;
+let items = [], unsaved = false, seen = {}, shown = null, prompt = null, answer = null;
 
 /* The form */
 function field(id, label, control) { control.id = id; const l = elt('label', label); l.htmlFor = id; return box('hx-field', l, control); }
@@ -33,27 +33,33 @@ function showElements() {
   $('elementFields').replaceChildren(...keys.map(key => choice('element-' + key, describeElement(key), [['unknown', 'Not sure'], ['present', 'Yes, it is there'], ['absent', 'No, it is missing']], kept['element-' + key])));
   $('elements').hidden = keys.length === 0;
 }
+const FIRST_FACTS = 3;
 function showForm() {
   const problems = valuesIn('problemFields'), situation = valuesIn('situationFields');
   $('problemFields').replaceChildren(...problemsFor(page()).map(p => choice('problem-' + p.value, p.label, LEVELS, problems['problem-' + p.value])));
+  const words = Object.fromEntries([...document.querySelectorAll('[id^=fact-]')].map(e => [e.id, e.value])), asked = factsAsked(page());
+  const wording = key => { const { label, max } = PAGE_FACTS[key], id = 'fact-' + key, control = max > 120 ? elt('textarea', undefined, { rows: 2 }) : elt('input', undefined, { type: 'text' }); control.maxLength = max; control.autocomplete = 'off'; control.value = words[id] ?? ''; return field(id, label, control); };
+  $('factFields').replaceChildren(...asked.slice(0, FIRST_FACTS).map(wording)); $('moreFactFields').replaceChildren(...asked.slice(FIRST_FACTS).map(wording));
   $('situationFields').replaceChildren(...situationFor(page()).map(s => choice('situation-' + s.key, s.question, [['unknown', 'Not sure'], ...s.choices.map(c => [c.value, c.label])], situation['situation-' + s.key])));
   showElements();
 }
-$('factFields').replaceChildren(...Object.entries(PAGE_FACTS).map(([key, { label, max }]) => field('fact-' + key, label, elt('input', undefined, { type: 'text', maxlength: max, autocomplete: 'off' }))));
 
 function readForm() {
   const own = {}; let first = null;
-  for (const [key, { label, max }] of Object.entries(PAGE_FACTS)) {
-    const input = $('fact-' + key), text = tidy(input.value), problem = ownTextProblem(text, max);
+  for (const key of factsAsked(page())) {
+    const { label, max } = PAGE_FACTS[key], input = $('fact-' + key), text = tidy(input.value), problem = ownTextProblem(text, max);
     input.removeAttribute('aria-invalid'); if (problem) { input.setAttribute('aria-invalid', 'true'); first ??= { input, text: '“' + label + '” ' + OWN_PROBLEMS[problem] + '. Remove that part.' }; }
     own[key] = text;
   }
   if (first) throw Object.assign(Error('OWN_TEXT'), first);
-  const problems = markedProblems();
+  const problems = markedProblems(), statements = assumptionsFor(page(), problems).map(a => a.templateId);
   if (!Object.keys(problems).length) throw Object.assign(Error('NO_PROBLEM'), { input: $('problemFields').querySelector('select'), text: 'Mark at least one problem first.' });
-  return validateContext({ schema: CONTEXT_SCHEMA, ...page(), problems, situation: Object.fromEntries(situationFor(page()).map(s => [s.key, $('situation-' + s.key).value])), elements: Object.fromEntries(elementsAsked(page(), problems).map(k => [k, $('element-' + k).value])), page: own });
+  const elements = Object.fromEntries(elementsAsked(page(), problems).map(k => [k, $('element-' + k).value]));
+  const clash = Object.keys(own).find(key => own[key] && elements[PAGE_FACTS[key].shows] === 'absent');
+  if (clash) throw Object.assign(Error('PAGE_CONFLICT'), { input: $('element-' + PAGE_FACTS[clash].shows), text: 'You copied “' + PAGE_FACTS[clash].label + '”, but you also say that this part is missing. Change one of them.' });
+  return validateContext({ schema: CONTEXT_SCHEMA, ...page(), problems, situation: Object.fromEntries(situationFor(page()).map(s => [s.key, $('situation-' + s.key).value])), elements, page: own, seen: Object.fromEntries(Object.entries(seen).filter(([id]) => statements.includes(id))) });
 }
-function formError(id, error) { say(id, error.text ?? 'Check your answers on this page.', true); error.input?.focus(); }
+function formError(id, error) { say(id, error.text ?? 'Check your answers on this page.', true); const closed = error.input?.closest('details:not([open])'); if (closed) closed.open = true; error.input?.focus(); }
 
 // Any edit makes earlier ideas, the prompt and an imported answer out of date.
 function clearResults(changed) {
@@ -64,17 +70,30 @@ function clearResults(changed) {
 function clearPrompt() { prompt = null; $('prompt').textContent = 'No prompt yet.'; $('promptChecked').checked = false; $('promptChecked').disabled = true; $('copyPrompt').disabled = $('savePrompt').disabled = true; clearAnswer(); }
 function clearAnswer() { answer = null; $('answerBody').hidden = true; $('imported').replaceChildren(); $('rejected').replaceChildren(); }
 
-$('brief').addEventListener('change', e => { if (['context', 'goal'].includes(e.target.id)) showForm(); else if (e.target.id.startsWith('problem-')) showElements(); clearResults(true); });
-$('factFields').addEventListener('input', () => { if (shown || prompt) clearResults(true); });
+$('brief').addEventListener('change', e => { if (e.target.id === 'context') seen = {}; if (['context', 'goal'].includes(e.target.id)) showForm(); else if (e.target.id.startsWith('problem-')) showElements(); clearResults(true); });
+$('brief').addEventListener('input', e => { if (e.target.id.startsWith('fact-') && (shown || prompt)) clearResults(true); });
 $('brief').addEventListener('submit', e => {
   e.preventDefault(); clearResults(false); showView('ideas');
   let ctx; try { ctx = readForm(); } catch (error) { return formError('status', error); }
+  showIdeas(ctx); goTo('ideasTitle');
+});
+function showIdeas(ctx) {
   shown = opportunities(ctx);
   $('unanswered').textContent = shown.unanswered.length ? 'No idea fits these problems within your limits: ' + shown.unanswered.map(p => p.label.toLowerCase()).join('; ') + '.' : '';
   $('ideas').replaceChildren(...shown.ideas.map(templateCard)); $('ideasBody').hidden = false;
+  $('setAside').hidden = !shown.setAside.length; $('setAsideList').replaceChildren(...shown.setAside.map(o => { const li = elt('li'); li.append(elt('strong', o.title), assumption(o.templateId, o.title, o.assumption)); return li; }));
   const n = shown.ideas.length; say('status', n + (n === 1 ? ' idea' : ' ideas') + ' from fixed templates. They are proposals to review, not results.');
-  goTo('ideasTitle');
-});
+}
+// The person's own look at the page. LiftHarrier can't check the answer.
+function assumption(templateId, title, statement) {
+  const row = choice('seen-' + templateId.replace('/', '-'), 'Is this true on your page? ' + statement, [['', 'Not checked'], ['yes', 'Yes'], ['no', 'No']], seen[templateId] ?? ''), select = row.querySelector('select');
+  select.addEventListener('change', () => {
+    const { [templateId]: _, ...others } = seen; seen = select.value ? { ...others, [templateId]: select.value } : others;
+    const had = prompt || answer; clearPrompt(); showIdeas(readForm()); $(select.id).focus();
+    say('status', (seen[templateId] === 'no' ? '“' + title + '” was set aside.' : 'The order was updated.') + (had ? ' Write the prompt for your AI chat again.' : ''));
+  });
+  return row;
+}
 
 /* Cards */
 function heading(card, id, text) { const h = elt('h3', text); h.id = id; card.setAttribute('aria-labelledby', id); return h; }
@@ -91,7 +110,7 @@ function templateCard(o) {
   card.append(box('hx-answer', heading(card, 'idea-' + o.order, o.order + '. ' + idea.title), elt('p', idea.hypothesis)),
     part('Why here', bullets(o.reasons)),
     part('The change', facts([...o.facts.map(f => ['Your page: ' + f.label.toLowerCase(), f.text]), ['New version', idea.variant]]), ...(idea.tailoring.example ? [example(idea.tailoring.example)] : [])),
-    part('Next step', elt('p', idea.experiment.nextStep), facts([['Confirm first', idea.experiment.prerequisite]])),
+    part('Next step', assumption(o.templateId, idea.title, idea.experiment.prerequisite), elt('p', idea.experiment.nextStep)),
     details(idea), box('card-actions no-print', ...addButton(idea.title, () => addTemplateIdea(items, shown.context, o.templateId))));
   return card;
 }

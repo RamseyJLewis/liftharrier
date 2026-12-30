@@ -4,16 +4,16 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { CONTEXTS, EVIDENCE_LEVELS, GOALS, PROPOSAL_LIMITS } from '../demo/core.mjs';
-import { CONTEXT_SCHEMA, elementsAsked, opportunities, problemsFor, situationFor, validateContext } from '../demo/opportunities.mjs';
+import { CONTEXT_SCHEMA, PAGE_FACTS, assumptionsFor, elementsAsked, factsAsked, factsFor, opportunities, problemsFor, situationFor, validateContext } from '../demo/opportunities.mjs';
 import { ANSWER_FORMAT, MAX_ANSWER_BYTES, MAX_PROPOSALS, portablePrompt, readAnswer, requestCode } from '../demo/portable.mjs';
 import { MAX_ITEMS, addImportedIdea, addTemplateIdea, moveItem, parseBacklog, removeItem, serializeBacklog, ticket, ticketsJson, ticketsMarkdown, updateItem } from '../demo/backlog.mjs';
 import { ownTextProblem } from '../demo/plain-data.mjs';
 import { previewFiles } from '../scripts/build-preview.mjs';
 import { buildWorkspace, workspaceFiles } from '../scripts/build-workspace.mjs';
 
-function make({ context = 'saas', goal = 'lead', problems = { 'no-action': 'analytics', 'worried-data': 'none', errors: 'qualitative' }, situation = {}, elements = {}, page = {} } = {}) {
+function make({ context = 'saas', goal = 'lead', problems = { 'no-action': 'analytics', 'worried-data': 'none', errors: 'qualitative' }, situation = {}, elements = {}, page = {}, seen = {} } = {}) {
   const p = { context, goal };
-  return { schema: CONTEXT_SCHEMA, ...p, problems, situation: { offer: 'unknown', device: 'unknown', arrival: 'unknown', scope: 'unknown', ...situation }, elements: { ...Object.fromEntries(elementsAsked(p, problems).map(k => [k, 'unknown'])), ...elements }, page: { action: '', headline: '', audience: '', ...page } };
+  return { schema: CONTEXT_SCHEMA, ...p, problems, situation: { offer: 'unknown', device: 'unknown', arrival: 'unknown', scope: 'unknown', ...situation }, elements: { ...Object.fromEntries(elementsAsked(p, problems).map(k => [k, 'unknown'])), ...elements }, page: { ...Object.fromEntries(factsAsked(p).map(k => [k, ''])), ...page }, seen };
 }
 const proposal = { problem: 'errors', title: 'Show how to write a phone number', variant: 'Show an accepted example beside the phone field', rationale: 'a visible example may prevent a first mistake', reasonSignal: 'Participants who enter an invalid phone number at their first try, judged by one rule in both versions', reasonDirection: 'fall', requires: 'A phone field with a strict format', guardrail: 'Requests with an unusable phone number', effort: 'low' };
 const answer = (ctx, proposals = [proposal], extra = {}) => JSON.stringify({ format: ANSWER_FORMAT, request: requestCode(ctx), proposals, ...extra });
@@ -25,7 +25,7 @@ test('every problem on every page gives an idea that acts on it, and the order f
     for (const { value } of known) { const r = opportunities(make({ ...p, problems: { [value]: 'none' } })); assert.ok(r.ideas.length >= 1, value); assert.deepEqual(r.unanswered, []); }
     const all = opportunities(make({ ...p, problems: Object.fromEntries(known.map((x, i) => [x.value, EVIDENCE_LEVELS[i % 4]])), situation: { device: 'phone', arrival: 'ad' } })).ideas;
     assert.equal(new Set(all.map(i => i.templateId)).size, all.length);
-    const rank = i => [Number(i.held), i.problems.length, i.matches, Number(i.confirmed), -['low', 'medium', 'high'].indexOf(i.idea.effort)];
+    const rank = i => [Number(i.held), Number(i.seen), i.problems.length, i.matches, Number(i.confirmed), -['low', 'medium', 'high'].indexOf(i.idea.effort)];
     for (let i = 1; i < all.length; i++) { const a = rank(all[i - 1]), b = rank(all[i]), d = a.findIndex((x, k) => x !== b[k]); assert.ok(d < 0 || a[d] > b[d]); }
     for (const i of all) { assert.equal(i.idea.tailoring.role, 'fits-problem'); assert.ok(i.reasons.length >= 4); assert.doesNotMatch(i.reasons.join(' '), /undefined|\bwill win\b|\d%/); }
   }
@@ -53,6 +53,38 @@ test('a context with anything unexpected is refused without running code in it',
   assert.equal(ran, false);
 });
 
+test('copied words reach every idea that uses them, prove their element and never contradict it', () => {
+  const ids = new Set();
+  for (const p of everyPage) {
+    const problems = Object.fromEntries(problemsFor(p).map(x => [x.value, 'none'])), asked = factsAsked(p), r = opportunities(make({ ...p, problems, page: Object.fromEntries(asked.map(k => [k, 'Words of ' + k])) }));
+    for (const i of r.ideas) { const own = asked.filter(k => PAGE_FACTS[k].fits.includes(i.templateId)); assert.deepEqual(i.facts.map(f => f.text), own.map(k => 'Words of ' + k)); if (own.length) { ids.add(i.templateId); assert.match(i.reasons.join(' '), /You copied wording/); } }
+    for (const k of asked) if (PAGE_FACTS[k].fits.length) assert.ok(Object.keys(PAGE_FACTS).includes(k) && assumptionsFor(p, problems).some(a => PAGE_FACTS[k].fits.includes(a.templateId)), k);
+  }
+  assert.ok(ids.size >= 20, String(ids.size));
+  const known = new Set(everyPage.flatMap(p => assumptionsFor(p, Object.fromEntries(problemsFor(p).map(x => [x.value, 'none']))).map(a => a.templateId))); for (const { fits } of Object.values(PAGE_FACTS)) for (const id of fits) assert.ok(known.has(id), id);
+  const form = opportunities(make({ problems: { errors: 'none' }, page: { form: 'Name, phone, company size' } })).ideas[0]; assert.equal(form.confirmed, true);
+  assert.match(portablePrompt(make({ problems: { errors: 'none', 'no-action': 'none' }, page: { form: 'Name, phone', action: 'Go' } })).text, /The author says these exist: [^.]*form/i);
+  assert.throws(() => validateContext(make({ page: { form: 'Name' }, elements: { form: 'absent' } })), /PAGE_CONFLICT/);
+  assert.throws(() => validateContext(make({ page: { options: 'Size' } })), /INVALID_CONTEXT/);
+});
+
+test('what the person saw on the page moves an idea up or sets it aside, and reaches the prompt', () => {
+  const ctx = make({ problems: { 'no-action': 'none', 'worried-data': 'none', errors: 'none' } }), plain = opportunities(ctx).ideas, last = plain.at(-1).templateId;
+  const up = opportunities({ ...ctx, seen: { [last]: 'yes' } }); assert.equal(up.ideas[0].templateId, last); assert.match(up.ideas[0].reasons[1], /^You say this is true on your page: /); assert.equal(up.ideas.length, plain.length);
+  const no = opportunities({ ...ctx, seen: { [last]: 'no' } }); assert.equal(no.ideas.length, plain.length - 1); assert.deepEqual(no.setAside.map(o => o.templateId), [last]); assert.deepEqual(no.unanswered, []);
+  const { text } = portablePrompt({ ...ctx, seen: { [plain[0].templateId]: 'yes', [last]: 'no' } }), said = id => assumptionsFor(ctx, ctx.problems).find(a => a.templateId === id).text;
+  assert.ok(text.indexOf('- ' + said(plain[0].templateId)) > text.indexOf('## True on this page')); assert.ok(text.indexOf('- ' + said(last)) > text.indexOf('## Not true on this page'));
+  for (const seen of [{ nope: 'yes' }, { [last]: 'maybe' }, { 'clarity/product-options': 'yes' }, null, []]) assert.throws(() => validateContext({ ...ctx, seen }), /INVALID_CONTEXT/);
+  const added = ticket(addTemplateIdea([], { ...ctx, seen: { [last]: 'yes' } }, last)[0]); assert.deepEqual(added.seenOnPage, [said(last)]); assert.match(added.checks[1], /^A second person confirmed/); assert.throws(() => addTemplateIdea([], { ...ctx, seen: { [last]: 'no' } }, last), /INVALID_BACKLOG/);
+  assert.match(opportunities(make({ page: { action: 'SUBMIT' } })).ideas.find(i => i.templateId === 'clarity/cta-copy').reasons.join(' '), /“SUBMIT” is a general label/); assert.doesNotMatch(opportunities(make({ page: { action: 'Get my demo' } })).ideas.flatMap(i => i.reasons).join(' '), /general label/);
+  assert.notEqual(requestCode(ctx), requestCode({ ...ctx, seen: { [last]: 'yes' } }));
+});
+
+test('a long page text is copied into the backlog whole or not at all', () => {
+  const page = { terms: 'a '.repeat(119) + 'b', form: 'c '.repeat(100) + 'd' }, ctx = make({ problems: { 'worried-data': 'none' }, page }), items = addTemplateIdea([], ctx, 'trust/data-use');
+  assert.equal(factsFor(ctx, 'trust/data-use').length, 2); assert.ok(items[0].own.control.endsWith(' d')); assert.doesNotMatch(items[0].own.control, /a a/); assert.ok(ticket(items[0]).page.some(f => f.text === page.terms)); assert.deepEqual(parseBacklog(serializeBacklog(items)), items);
+});
+
 test('own words refuse contact details, links, long numbers, keys and hidden characters', () => {
   for (const [text, code] of [['me@site.invalid', 'CONTACT_OR_LINK'], ['see https://x', 'CONTACT_OR_LINK'], ['call 0123 456 7890', 'LONG_NUMBER'], ['card 4111-1111-1111-1111', 'LONG_NUMBER'], ['key sk-abcdefgh12345', 'LOOKS_LIKE_A_KEY'], ['a\u200Bb', 'HIDDEN_TEXT'], ['a\nb', 'HIDDEN_TEXT'], ['x'.repeat(301), 'TOO_LONG'], [5, 'INVALID_TEXT']]) assert.equal(ownTextProblem(text, 300), code);
   for (const text of ['', 'Get my demo', 'Save 20% until 31 March 2027', '1.299,00 €', '“Fast” & simple <now>']) assert.equal(ownTextProblem(text, 300), null, text);
@@ -72,7 +104,7 @@ test('an answer round-trips through the trusted assembly and stays labeled as wr
   for (const text of [json, '\uFEFF' + json, '  ' + json + '\n', 'Sure:\n```json\n' + json + '\n```\nGood luck!', '```\r\n' + json + '\r\n```']) {
     const r = readAnswer(text, ctx, 'claude'); assert.equal(r.accepted.length, 1); assert.deepEqual(r.rejected, []);
     const { idea } = r.accepted[0]; assert.equal(idea.attribution.authoredBy, 'external-proposal'); assert.equal(idea.attribution.templateId, null); assert.equal(idea.primaryMetric, 'Lead completion rate'); assert.equal(idea.attribution.evidence.level, 'qualitative');
-    assert.deepEqual(r.provenance, { how: 'pasted-by-person', assistant: 'claude', promptVersion: 'harrier-lift-portable-prompt/1', request: requestCode(ctx), checked: 'wording-rules-only' });
+    assert.deepEqual(r.provenance, { how: 'pasted-by-person', assistant: 'claude', promptVersion: 'harrier-lift-portable-prompt/2', request: requestCode(ctx), checked: 'wording-rules-only' });
   }
 });
 

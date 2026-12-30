@@ -123,3 +123,11 @@ Follows the shared goal of a complete MVP journey. The page is separate and unre
 - [x] A prompt for the person's own AI chat, and an import that checks the answer. One set of rules shared with the mock gateway.
 - [x] Mock choice of provider and model, and a [proposed design for own API keys](docs/BYOM-DESIGN.md).
 - [ ] Independent review, a try with real chats, Ramsey's walkthrough and practitioners' judgment.
+
+## Sprint 20: start from the target page
+Part of the same unreleased workspace.
+- [x] Fields for the page's own words, used in ideas, tickets and the AI chat prompt.
+- [x] A yes or no for what each idea assumes about the page.
+- [x] [Extension design](docs/EXTENSION-DESIGN.md), revised: only words that a person selects. Proposed, with no product code.
+- [ ] Independent review of both, and Ramsey's choice of how LiftHarrier sits next to the page.
+- [ ] A prototype on made-up pages, if the review and the choice call for one.

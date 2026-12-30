@@ -2,13 +2,13 @@
 // answers and choices only. Every idea is built again when the file is opened, so text that LiftHarrier
 // wrote cannot be changed in the file.
 import { describeEvidence, describeReasonCheck, describeWork, measurementContract } from './core.mjs';
-import { briefFor, describeContext, factsFor, opportunities, problemsFor, validateContext } from './opportunities.mjs';
+import { PAGE_FACTS, briefFor, describeContext, factsFor, opportunities, problemsFor, validateContext } from './opportunities.mjs';
 import { ASSISTANTS, importedIdea, validateProvenance } from './portable.mjs';
 import { PERSON_CHECKS } from './text-policy.mjs';
 import { list, ownTextProblem, record } from './plain-data.mjs';
 
-export const BACKLOG_SCHEMA = 'harrier-lift-backlog/1';
-export const TICKETS_SCHEMA = 'harrier-lift-tickets/1';
+export const BACKLOG_SCHEMA = 'harrier-lift-backlog/2';
+export const TICKETS_SCHEMA = 'harrier-lift-tickets/2';
 export const MAX_ITEMS = 40;
 export const MAX_BACKLOG_BYTES = 524_288;
 export const STATUSES = Object.freeze({ candidate: 'Candidate', next: 'Next', later: 'Later', dropped: 'Dropped' });
@@ -53,9 +53,11 @@ function add(items, context, source, own) {
   if (items.some(i => same(i, item))) throw Error('ALREADY_THERE');
   return [...items, item];
 }
+// Whole statements only. A text that is cut in the middle could change its meaning.
+const fitting = (texts, max) => texts.reduce((all, t) => { const next = all ? all + '. ' + t : t; return next.length <= max ? next : all; }, '');
 export function addTemplateIdea(items, context, templateId) {
   const facts = factsFor(validateContext(context), templateId);
-  return add(items, context, { kind: 'template', templateId }, { control: facts.map(f => f.label + ': ' + f.text).join('. ') });
+  return add(items, context, { kind: 'template', templateId }, { control: fitting(facts.map(f => f.label + ': ' + f.text), OWN_FIELDS.control.max) });
 }
 // The person has to confirm that they read the idea against the list of checks. Code can't check that.
 export function addImportedIdea(items, context, { problem, proposal }, provenance, personChecked) {
@@ -94,13 +96,14 @@ export function ticket(value) {
     id: item.id, status: STATUSES[item.status], title: idea.title, reviewStatus: 'unreviewed',
     source: template ? { writtenBy: 'LiftHarrier template', templateId: source.templateId } : { writtenBy: 'AI chat, pasted by the author', assistantStated: ASSISTANTS[source.provenance.assistant], promptVersion: source.provenance.promptVersion, checked: 'Known bad wording only. The author says they read it against the list of checks.' },
     problems, evidenceInspected: false, hypothesis: idea.hypothesis, control: idea.control, variant: idea.variant,
-    yourWords: { control: own.control, variant: own.variant, notes: own.notes }, page: told.page, audienceAndLimits: told.situation,
+    yourWords: { control: own.control, variant: own.variant, notes: own.notes }, page: told.page.filter(f => !template || ['headline', 'audience'].includes(f.key) || PAGE_FACTS[f.key].fits.includes(source.templateId)).map(({ label, text }) => ({ label, text })),
+    seenOnPage: template ? told.seen.filter(s => s.templateId === source.templateId).map(s => s.statement) : [], audienceAndLimits: told.situation,
     example: idea.tailoring?.example ? { about: idea.tailoring.example.about, control: idea.tailoring.example.control, variant: idea.tailoring.example.variant, ownerCheck: idea.tailoring.example.ownerCheck } : null,
     effort: idea.effort, work: template ? describeWork(idea.tailoring.work) : null, priorityReasons: row?.reasons ?? [],
     primaryMetric: idea.primaryMetric, secondaryMetric: idea.secondaryMetric, guardrail: idea.experiment.guardrail,
     confirmFirst: idea.experiment.prerequisite, reasonCheck: describeReasonCheck(idea.experiment.reasonCheck), nextStep: idea.experiment.nextStep,
     checks: [
-      'The problem exists on this page, and the evidence for it is linked.', 'This is in place: ' + idea.experiment.prerequisite.replace(/\.$/, '') + '.',
+      'The problem exists on this page, and the evidence for it is linked.', (row?.seen ? 'A second person confirmed this on the page: ' : 'This is in place: ') + idea.experiment.prerequisite.replace(/\.$/, '') + '.',
       'Control and new version are written out, and only one thing differs.', 'Baseline, smallest effect worth finding, sample size, duration and decision rule are fixed before launch.',
       'Tracking of the primary metric, the guardrail and the sign to check is tested in both versions.',
       ...(idea.tailoring?.example?.ownerCheck ? ['The person responsible for this information confirmed the exact wording.'] : []),

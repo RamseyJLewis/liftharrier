@@ -45,7 +45,7 @@
 <div class="hx-field"><label for="context">Page type</label><select id="context"><option value="ecommerce">E-commerce product page</option><option value="saas">SaaS landing page</option><option value="content">Content page</option></select></div>
 <div class="hx-field"><label for="goal">Primary goal</label><select id="goal"><option value="conversion">Conversion rate</option><option value="engagement">Engagement rate</option><option value="lead">Lead completion rate</option></select></div>
 <fieldset aria-describedby="problemsHelp"><legend>What goes wrong on this page?</legend><p id="problemsHelp" class="hx-note">For each problem, say how you know. LiftHarrier does not see or check the evidence.</p><div id="problemFields" class="stack"></div></fieldset>
-<fieldset aria-describedby="factsHelp"><legend>In your own words (optional)</legend><p id="factsHelp" class="hx-note">Use wording that is already public. Leave out names of people, contact details, unpublished plans and client data.</p><div id="factFields" class="stack"></div></fieldset>
+<fieldset aria-describedby="factsHelp"><legend>What does the page say? (optional)</legend><p id="factsHelp" class="hx-note">Open the page beside this one and copy its own words. LiftHarrier doesn’t open or check the page. Leave out names of people, contact details, unpublished plans and client data.</p><div id="factFields" class="stack"></div><details class="hx-notes plain"><summary>More wording from the page</summary><div id="moreFactFields" class="stack"></div></details></fieldset>
 <fieldset><legend>Your situation (optional)</legend><div id="situationFields" class="stack"></div></fieldset>
 <fieldset id="elements" hidden aria-describedby="elementsHelp"><legend>What is on the page?</legend><p id="elementsHelp" class="hx-note">Ideas that need something you mark as missing are left out.</p><div id="elementFields" class="stack"></div></fieldset>
 <button class="hx-btn is-primary hx-wide-btn" type="submit">Show ideas</button>
@@ -56,7 +56,7 @@
 <h2 id="ideasTitle" tabindex="-1">Ideas</h2>
 <p id="status" class="hx-message" role="status"></p>
 <p id="hint" class="hx-quiet">Mark at least one problem, then choose “Show ideas”.</p>
-<div id="ideasBody" hidden><details class="hx-notes plain"><summary>How the ideas are ordered</summary><ol id="orderRules"></ol><p>The order is a starting point. It does not predict which idea will win.</p></details><p id="unanswered" class="hx-message"></p><div id="ideas" class="hx-readings"></div></div>
+<div id="ideasBody" hidden><details class="hx-notes plain"><summary>How the ideas are ordered</summary><ol id="orderRules"></ol><p>The order is a starting point. It does not predict which idea will win.</p></details><p id="unanswered" class="hx-message"></p><div id="ideas" class="hx-readings"></div><div id="setAside" hidden><h3 id="setAsideTitle" tabindex="-1">Set aside</h3><p>You said that what these ideas assume isn’t true on your page.</p><ul id="setAsideList" class="set-aside"></ul></div></div>
 </section>
 <section id="chatView" aria-labelledby="chatTitle" hidden>
 <h2 id="chatTitle" tabindex="-1">Use an AI chat you already have</h2>

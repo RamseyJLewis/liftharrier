@@ -20,7 +20,15 @@ try {
     await type('#fact-action', 'write to me@site.invalid'); await b.click('#brief button[type=submit]'); assert.match(await b.read('#status'), /email address/); assert.equal(await b.count('#ideas article'), 0);
     await type('#fact-action', 'Submit'); await b.click('#brief button[type=submit]');
     const n = await b.count('#ideas article'); assert.ok(n >= 5, String(n)); assert.equal(await b.active(), 'ideasTitle'); assert.match(await b.read('#ideas article'), /You have evidence/);
-    await b.accessible('ideas, desktop'); await shot('workspace-ideas', '.hx-masthead'); await shot('workspace-card', '#ideas');
+    // Words copied from a made-up page, a contradiction, and what the person saw there.
+    await b.evaluate('document.querySelector("#moreFactFields").closest("details").open=true'); await b.set('#fact-form', 'Name, work email, phone, company size'); assert.equal(await b.count('#ideas article'), 0);
+    await b.set('#element-form', 'absent'); await b.evaluate('document.querySelector("#moreFactFields").closest("details").open=false'); await b.click('#brief button[type=submit]'); assert.match(await b.read('#status'), /this part is missing/); assert.equal(await b.active(), 'element-form');
+    await b.set('#element-form', 'present'); await b.click('#brief button[type=submit]'); assert.match(await b.read('#ideas'), /Name, work email, phone, company size/); assert.match(await b.read('#ideas'), /“Submit” is a general label/);
+    const last = await b.evaluate('return [...document.querySelectorAll("#ideas article select")].at(-1).id'), title = await b.evaluate('return document.querySelector("#ideas article:last-child h3").textContent.replace(/^\\d+\\. /,"")');
+    await b.set('#' + last, 'no'); assert.equal(await b.count('#ideas article'), n - 1); assert.equal(await b.hidden('#setAside'), false); assert.ok((await b.read('#setAsideList')).includes(title)); assert.equal(await b.active(), last); assert.match(await b.read('#status'), /was set aside/); await b.accessible('an idea set aside');
+    await b.set('#' + last, 'yes'); assert.equal(await b.hidden('#setAside'), true); assert.equal(await b.count('#ideas article'), n); assert.equal(await b.active(), last); await b.set('#' + last, '');
+    await b.set('#seen-clarity-cta-copy', 'yes'); assert.match(await b.read('#ideas article'), /You say this is true on your page/);
+    await b.accessible('ideas, desktop'); await shot('workspace-words', '#factFields'); await shot('workspace-ideas', '.hx-masthead'); await shot('workspace-card', '#ideas');
     await b.evaluate('[...document.querySelectorAll("#ideas article .card-actions button")].slice(0,2).forEach(x=>x.click())'); assert.equal(await b.read('#backlogCount'), '2');
 
     await b.click('[data-view=chat]'); await b.click('#writePrompt'); const prompt = await b.read('#prompt'); assert.match(prompt, /"Submit"/); assert.equal(await b.disabled('#copyPrompt'), true);

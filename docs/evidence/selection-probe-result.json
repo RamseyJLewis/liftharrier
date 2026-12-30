@@ -1,0 +1,29 @@
+{
+ "browser": "159.0.8154.112",
+ "nothingSelected": "",
+ "pageNoticesThePersonSelecting": [
+  "selection changed"
+ ],
+ "headline": "Rain jacket for every day",
+ "pageNoticesTheRead": [],
+ "paragraph": {
+  "text": "Free returns HIDDEN-OPACITYHIDDEN-OFFSCREEN within 30 days",
+  "displayNone": false,
+  "transparent": true,
+  "offscreen": true,
+  "unselectable": false
+ },
+ "wholePageSelected": {
+  "FIELD-VALUE": false,
+  "PASSWORD-VALUE": false,
+  "AREA-VALUE": false,
+  "SHADOW-TEXT": false,
+  "FRAME-TEXT": false,
+  "HIDDEN-DISPLAY": false
+ },
+ "selectedInside_textField": "FIELD-VALUE",
+ "selectedInside_passwordField": "••••••••••••••",
+ "selectedInside_textArea": "AREA-VALUE",
+ "selectionSurvivesPushState": "Rain jacket for every day",
+ "selectionAfterReload": ""
+}

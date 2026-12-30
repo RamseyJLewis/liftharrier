@@ -150,3 +150,21 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 **Decision.** Offer a prompt that is shown in full and an import that checks the answer. Share one set of rules with the mock gateway. Label imported ideas with their origin, and require the person's own check. Keys, providers and direct calls stay out. See [bring your own model](BYOM-DESIGN.md).
 
 **Consequence.** It works with any chat and costs LiftHarrier nothing. It takes two manual steps, and the wording rules miss most bad text, so the person's check matters.
+
+## LH-023: The page's own words, and a yes or no for each assumption
+**Status.** Proposed. Needs independent review. Changes LH-020 and LH-021.
+
+**Context.** Ideas from templates stay general unless they start from the target page. Each template already names what it assumes about the page.
+
+**Decision.** Ask for the wording that an idea would change or depend on, copied by the person. Copied words prove that their page element exists. Let the person say whether each assumption is true. "Yes" ranks after evidence and before the number of problems. "No" sets the idea aside, where it can be brought back. One fixed list marks button labels that fit almost any button. It gives a reason to look and doesn't change the order. The prompt for the person's own AI chat contains the same words and statements.
+
+**Consequence.** Ideas, tickets and prompts quote the page. LiftHarrier still sees nothing itself, and the person's answers can be wrong. The context, backlog, ticket and portable prompt formats move to version 2. Files from version 1 were never released and are refused.
+
+## LH-024: An extension may receive only words that a person selects
+**Status.** Proposed. Needs independent review.
+
+**Context.** A reader that finds headlines or terms by itself has to read the whole page. Five structural answers are safe but change almost nothing.
+
+**Decision.** Use the browser's right-click menu, which hands over the selected text without a script in the page. Refuse form fields and frames. Show the words before they are used. See the [extension design](EXTENSION-DESIGN.md).
+
+**Consequence.** Very few permissions, and the person controls each word. It saves only copying and pasting, so it's worth building only if that turns out to be a real obstacle.
