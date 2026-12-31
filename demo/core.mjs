@@ -1,5 +1,6 @@
 // Synthetic, consent-previewed inputs only. No arbitrary page text or identifiers.
-import { ELEMENTS, ELEMENT_STATES, effortRank, relevantElements, ruledOut, selectTemplates } from './templates.mjs';
+import { ELEMENTS, ELEMENT_STATES, effortRank, eligibleIds, relevantElements, ruledOut, selectTemplates } from './templates.mjs';
+import { DETAILS, contextNotes, describeDetail, detailChoices, fitScore, problemFit, scopeCheck, tailor } from './context.mjs';
 import { textProblems, nearDuplicate } from './text-policy.mjs';
 
 const pageLabels = Object.freeze({ ecommerce: 'product page', saas: 'SaaS landing page', content: 'content page' });
@@ -34,8 +35,8 @@ const evidenceLevels = Object.freeze({
   })
 });
 
-export const BRIEF_SCHEMA = 'harrier-ideate-brief/3';
-export const DRAFT_SCHEMA = 'harrier-ideate-draft/6';
+export const BRIEF_SCHEMA = 'harrier-ideate-brief/5';
+export const DRAFT_SCHEMA = 'harrier-ideate-draft/8';
 export const MEASUREMENT_SCHEMA = 'harrier-ideate-measurement/3';
 export const CONTEXTS = Object.freeze(Object.keys(pageLabels));
 export const GOALS = Object.freeze(Object.keys(metricMap));
@@ -64,15 +65,22 @@ function strictList(value, min, max, code) {
   });
 }
 
-// elements is optional. Anything the author has not stated is unknown, never assumed.
+// elements and details are optional. Anything the author has not stated is unknown, never assumed.
 export function validateBrief(value) {
-  const stated = value !== null && typeof value === 'object' && Object.hasOwn(value, 'elements');
-  const b = strictRecord(value, ['context', 'goal', 'friction', 'evidence', ...(stated ? ['elements'] : [])]);
+  const has = key => value !== null && typeof value === 'object' && Object.hasOwn(value, key);
+  const stated = has('elements'), detailed = has('details');
+  const b = strictRecord(value, ['context', 'goal', 'friction', 'evidence', ...(stated ? ['elements'] : []), ...(detailed ? ['details'] : [])]);
   if (!CONTEXTS.includes(b.context) || !GOALS.includes(b.goal) || !FRICTIONS.includes(b.friction) || !EVIDENCE_LEVELS.includes(b.evidence)) throw Error('INVALID_BRIEF');
   const brief = { context: b.context, goal: b.goal, friction: b.friction, evidence: b.evidence }, keys = relevantElements(brief);
   const elements = stated ? strictRecord(b.elements, keys) : {};
   if (stated && keys.some(k => !ELEMENT_STATES.includes(elements[k]))) throw Error('INVALID_BRIEF');
-  return { ...brief, elements: Object.fromEntries(keys.map(k => [k, elements[k] ?? 'unknown'])) };
+  const details = detailed ? strictRecord(b.details, DETAILS) : {}, choices = detailChoices(brief, eligibleIds(brief));
+  if (detailed && DETAILS.some(k => details[k] !== 'unknown' && !choices[k].some(c => c.value === details[k]))) throw Error('INVALID_BRIEF');
+  return {
+    ...brief,
+    elements: Object.fromEntries(keys.map(k => [k, elements[k] ?? 'unknown'])),
+    details: Object.fromEntries(DETAILS.map(k => [k, details[k] ?? 'unknown']))
+  };
 }
 
 export function previewBrief(input) {
@@ -121,9 +129,11 @@ const trimStop = s => s.replace(/\.$/, '');
 function assemble(brief, items, authoredBy) {
   const [primaryMetric, secondaryMetric] = metricMap[brief.goal];
   const evidence = evidenceLevels[brief.evidence];
+  // Text that LiftHarrier did not write is never said to fit the context.
+  const fit = item => item.templateId ? fitScore(brief.details, item.templateId) : 0, fitted = items.some(fit);
   return items
     .map((item, index) => ({ ...item, index }))
-    .sort((a, b) => effortRank(a.proposal.effort) - effortRank(b.proposal.effort) || a.index - b.index)
+    .sort((a, b) => fit(b) - fit(a) || effortRank(a.proposal.effort) - effortRank(b.proposal.effort) || a.index - b.index)
     .map(({ proposal: p, templateId, needs }, i) => ({
       id: i + 1,
       title: p.title,
@@ -136,7 +146,9 @@ function assemble(brief, items, authoredBy) {
       rationale: p.rationale,
       priority: {
         order: i + 1,
-        basis: 'Ordered by estimated effort only. Expected impact is unknown, so confirm the order with evidence and local cost.'
+        basis: fitted
+          ? 'Ordered by fit with your answers, then by estimated effort. Expected impact is unknown, so confirm the order with evidence and local cost.'
+          : 'Ordered by estimated effort only. Expected impact is unknown, so confirm the order with evidence and local cost.'
       },
       attribution: {
         authoredBy,
@@ -156,6 +168,8 @@ function assemble(brief, items, authoredBy) {
         nextStep: evidence.nextStep,
         ifNotSupported: 'Do not roll out on this result. Report an inconclusive result as inconclusive and record what was learned.'
       },
+      tailoring: templateId && tailor(brief, templateId),
+      scopeCheck: scopeCheck(brief, templateId),
       evidence: evidenceStatement,
       limitations
     }));
@@ -222,9 +236,12 @@ export function measurementContract(value) {
   };
 }
 
+// The notes for a brief, and whether the ideas act on the problem that the author describes.
+export const draftContext = (brief, ideas) => ({ ...contextNotes(brief), problemFit: problemFit(brief, ideas) });
+
 export function localDraft(input) {
-  const { brief } = validateApprovedBrief(input);
-  return { schema: DRAFT_SCHEMA, mode: 'offline-template', brief, measurement: measurementContract(brief), ideas: generateIdeas(brief) };
+  const { brief } = validateApprovedBrief(input), ideas = generateIdeas(brief);
+  return { schema: DRAFT_SCHEMA, mode: 'offline-template', brief, context: draftContext(brief, ideas), measurement: measurementContract(brief), ideas };
 }
 
 // Structural equality that never runs accessors and rejects anything that is not plain JSON data.
@@ -239,11 +256,11 @@ function sameData(actual, expected) {
 
 // An offline-template draft is deterministic, so any difference means the text was changed elsewhere.
 export function validateLocalDraft(value) {
-  const d = strictRecord(value, ['schema', 'mode', 'brief', 'measurement', 'ideas']);
+  const d = strictRecord(value, ['schema', 'mode', 'brief', 'context', 'measurement', 'ideas']);
   if (d.schema !== DRAFT_SCHEMA || d.mode !== 'offline-template') throw Error('INVALID_REVIEW_DRAFT');
   const expected = localDraft(approveBrief(previewBrief(d.brief), true));
   if (!sameData(d.measurement, expected.measurement)) throw Error('INVALID_MEASUREMENT_CONTRACT');
-  if (!sameData(d.ideas, expected.ideas)) throw Error('INVALID_REVIEW_DRAFT');
+  if (!sameData(d.context, expected.context) || !sameData(d.ideas, expected.ideas)) throw Error('INVALID_REVIEW_DRAFT');
   return expected;
 }
 
@@ -253,3 +270,9 @@ export const describeReasonCheck = ({ signal, expected }) => signal.replace(/\.$
 export const describeElement = key => ELEMENTS[key];
 export const elementsFor = value => relevantElements(validateBrief(value));
 export const countRuledOut = value => ruledOut(validateBrief(value));
+export { contextNotes, describeDetail };
+export const detailsFor = value => { const brief = validateBrief(value); return detailChoices(brief, eligibleIds(brief)); };
+const workLabels = Object.freeze({ wording: 'Changes existing text', text: 'Adds short text', layout: 'Adds, moves or restyles content', code: 'Changes how the page or form works' });
+// Shown when no idea acts on the problem that the author described.
+export const noMatchText = ({ answer, status }) => status === 'no-match' ? 'No template that you can use acts on “' + answer + '”. These ideas are only alternative starting points.' : '';
+export const describeWork = work => workLabels[work];

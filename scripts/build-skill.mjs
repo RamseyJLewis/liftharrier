@@ -12,6 +12,7 @@ const sources = Object.freeze([
   ['skill/SKILL.md', 'SKILL.md'],
   ['skill/check.mjs', 'scripts/check.mjs'],
   ['demo/core.mjs', 'scripts/lib/core.mjs'],
+  ['demo/context.mjs', 'scripts/lib/context.mjs'],
   ['demo/templates.mjs', 'scripts/lib/templates.mjs'],
   ['demo/text-policy.mjs', 'scripts/lib/text-policy.mjs']
 ]);

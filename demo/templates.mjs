@@ -5,6 +5,8 @@
 // must not guarantee the move: adding photos raises photo views even if nobody becomes more certain. No event
 // that exists in only one arm. All of these are proposals: no event or survey exists yet.
 // contexts/goals say where a template is allowed; requires says what a person must confirm exists.
+import { fitScore, withinScope } from './context.mjs';
+
 export const ELEMENTS = Object.freeze({
   cta: 'A primary call to action',
   form: 'A lead form',
@@ -76,17 +78,22 @@ const eligible = ({ context, goal, friction }) => TEMPLATES[friction].filter(x =
 // The only elements worth asking about: those that could change the ideas for this brief.
 export const relevantElements = brief => Object.keys(ELEMENTS).filter(key => eligible(brief).some(x => x.needs.includes(key)));
 
-export const ruledOut = brief => eligible(brief).filter(x => x.needs.some(key => brief.elements[key] === 'absent')).length;
+export const eligibleIds = brief => eligible(brief).map(x => x.id);
 
-// Drop templates that need an element the author says is absent. Then put templates whose elements
-// are all confirmed first, page-specific before generic, lower effort first, then authored order.
+const possible = brief => x => !x.needs.some(key => brief.elements[key] === 'absent') && withinScope(brief.details, x.id);
+export const ruledOut = brief => eligible(brief).filter(x => !possible(brief)(x)).length;
+
+// Drop templates that need an element the author says is absent, or more than the team can change.
+// Then put templates that fit the stated context and whose elements are all confirmed first,
+// page-specific before generic, lower effort first, then authored order.
 // This picks relevant starting points. It is not a prediction of impact.
 export function selectTemplates(brief) {
   const confirmed = x => x.needs.length > 0 && x.needs.every(key => brief.elements[key] === 'present');
+  const fit = x => fitScore(brief.details, x.id) + 2 * confirmed(x);
   return eligible(brief)
+    .filter(possible(brief))
     .map((x, index) => ({ x, index }))
-    .filter(({ x }) => !x.needs.some(key => brief.elements[key] === 'absent'))
-    .sort((a, b) => confirmed(b.x) - confirmed(a.x) || a.x.contexts.length - b.x.contexts.length || effortRank(a.x.effort) - effortRank(b.x.effort) || a.index - b.index)
+    .sort((a, b) => fit(b.x) - fit(a.x) || a.x.contexts.length - b.x.contexts.length || effortRank(a.x.effort) - effortRank(b.x.effort) || a.index - b.index)
     .slice(0, 3)
     .map(({ x }) => x);
 }

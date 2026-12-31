@@ -1,3 +1,70 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="dark"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'"><title>LiftHarrier | Harrier CX</title><link rel="icon" type="image/png" href="./product-mark.png"><link rel="stylesheet" href="./styles.css"></head>
-<body><header><div class="bar"><div class="brand"><img class="hx-brand-mark" src="./harrier-mark.png" width="34" height="34" alt="">HARRIER CX</div><span>LiftHarrier · Development preview</span></div></header><main><h1 class="hx-product-title"><img class="hx-product-mark" src="./product-mark.png" width="48" height="48" alt="">LiftHarrier</h1><p class="tagline">Better experiments start with better hypotheses.</p><p class="lead">Turn a structured brief into testable proposals with a control, variant, rationale, measurement plan and guardrails.</p><p class="notice">This development preview uses predefined inputs and deterministic templates. It does not scan webpages or call an AI service; the secure AI backend is a separate release milestone.</p><div class="layout"><section class="panel"><h2>Experiment brief</h2><form id="brief" class="stack"><div><label for="context">Page type</label><select id="context"><option value="ecommerce">E-commerce product page</option><option value="saas">SaaS landing page</option><option value="content">Content page</option></select></div><div><label for="goal">Primary goal</label><select id="goal"><option value="conversion">Conversion rate</option><option value="engagement">Engagement rate</option><option value="lead">Lead completion rate</option></select></div><div><label for="friction">Suspected friction</label><select id="friction"><option value="clarity">Unclear primary call to action</option><option value="trust">Insufficient reassurance</option><option value="effort">High interaction effort</option></select></div><div><label for="evidence">Evidence you already have</label><select id="evidence" aria-describedby="evidenceHelp"><option value="none">No evidence yet</option><option value="qualitative">Qualitative evidence (interviews, usability review)</option><option value="analytics">Analytics evidence</option><option value="prior-test">Earlier experiment</option></select><p id="evidenceHelp" class="help">This changes the suggested next step. LiftHarrier does not see or check the evidence.</p></div><fieldset id="elements" aria-describedby="elementsHelp"><legend>What is on the page?</legend><p id="elementsHelp" class="help">Ideas that need something you mark as missing are left out. LiftHarrier does not check the page.</p><div id="elementFields"></div></fieldset><button id="preview" type="button">Preview synthetic input</button><pre id="previewOutput" role="region" aria-label="Synthetic request preview" tabindex="0">Preview the selected brief first.</pre><label class="approval" for="approved"><input id="approved" type="checkbox" disabled> I reviewed the synthetic input and approve generating local templates.</label><button id="generate" class="primary" type="submit" disabled>Generate draft hypotheses</button></form></section><section class="panel"><h2>Hypotheses</h2><p class="meta">Up to three rule-based candidates for practitioner review; not measured results</p><details id="measurementPlan" hidden><summary>Proposed measurement plan (unverified)</summary><dl id="measurementFields"></dl></details><div class="output" id="ideas"><p class="empty">Select the experiment context to begin.</p></div><div class="actions"><button id="export" disabled>Export JSON</button><button id="exportReview" disabled>Export review packet</button></div><p id="status" class="status" role="status"></p></section></div><section class="panel founder-access" aria-labelledby="founder-access-title"><h2 id="founder-access-title">Access</h2><p>The template generator is intended to be free without an account. AI-powered drafts are planned for individually approved accounts only; no AI model is called.</p><p><a href="https://ramseyjlewis.com/contact/">Request Founder Access</a> — contact Ramsey about advanced capabilities across Harrier CX. No invitation provides administrator access.</p></section></main><footer>Harrier CX — independent tools for digital experience teams.</footer><script type="module" src="./app.mjs"></script></body></html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>LiftHarrier | Harrier CX</title>
+<meta name="description" content="Turn a structured brief into testable experiment hypotheses. Development preview.">
+<link rel="icon" type="image/png" href="./harrier-icon.png">
+<link rel="stylesheet" href="./instrument.css">
+<link rel="stylesheet" href="./tool.css">
+<link rel="stylesheet" href="./lift.css">
+</head>
+<body class="hx hx-housing">
+<svg class="hx-symbols" width="0" height="0" aria-hidden="true"><defs>
+<symbol id="harrier-wing-symbol" viewBox="0 0 64 64"><path d="M32 51C27 41 20 34 11 29.5L15.5 20.5C23 24.5 28.5 30 32 37 35.5 30 41 24.5 48.5 20.5L53 29.5C44 34 37 41 32 51Z"/><path d="M9 28.5 13.4 19.6 1.5 14Z"/><path d="M55 28.5 50.6 19.6 62.5 14Z"/></symbol>
+<symbol id="tagharrier-symbol" viewBox="0 0 24 24"><circle cx="7" cy="7" r="4"/><circle cx="17" cy="7" r="4"/><circle cx="7" cy="17" r="4"/><path fill-rule="evenodd" d="M17 13a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 1.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></symbol>
+<symbol id="signalharrier-symbol" viewBox="0 0 24 24"><path d="M2 4H8.6L13.2 11H16.3A3 3 0 1 1 16.3 13H13.2L8.6 20H2V18H7.5L11.4 12 7.5 6H2Z"/></symbol>
+<symbol id="liftharrier-symbol" viewBox="0 0 24 24"><path d="M2 16H11V19H2ZM13 5H22V8H13ZM11 8.4H13V10.2H11ZM11 12.2H13V14H11Z"/></symbol>
+<symbol id="statharrier-symbol" viewBox="0 0 24 24"><path d="M4 3H6V21H4ZM9 8H11V11H13.4A2.8 2.8 0 0 1 18.6 11H20V8H22V16H20V13H18.6A2.8 2.8 0 0 1 13.4 13H11V16H9Z"/></symbol>
+</defs></svg>
+<a class="hx-skip" href="#main">Skip to content</a>
+<header>
+  <nav class="hx-bar" aria-label="Harrier CX"><a class="hx-home" href="https://harriercx.com/"><svg class="hx-wing" width="34" height="34" aria-hidden="true"><use href="#harrier-wing-symbol"/></svg>Harrier CX<span class="hx-hidden"> home</span></a><ul class="hx-tools">
+    <li><a href="https://harriercx.com/tagharrier.html"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#tagharrier-symbol"/></svg><span>Tag<span class="hx-suffix">Harrier</span></span></a></li>
+    <li><a href="https://signal.harriercx.com/"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#signalharrier-symbol"/></svg><span>Signal<span class="hx-suffix">Harrier</span></span></a></li>
+    <li><span class="hx-here" aria-current="page"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#liftharrier-symbol"/></svg><span>Lift<span class="hx-suffix">Harrier</span></span></span></li>
+    <li><a href="https://stat.harriercx.com/"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#statharrier-symbol"/></svg><span>Stat<span class="hx-suffix">Harrier</span></span></a></li>
+  </ul><span class="hx-end"><a href="https://harriercx.com/getting-started.html">Guide</a></span></nav>
+</header>
+<aside class="hx-preview preview-note" aria-label="Status"><strong>Development preview.</strong> It runs in your browser and builds drafts from fixed choices and templates. It does not scan webpages or call an AI service.</aside>
+<main id="main" class="hx-page" tabindex="-1">
+<div class="hx-masthead">
+  <div><h1><svg class="hx-glyph" width="26" height="26" aria-hidden="true"><use href="#liftharrier-symbol"/></svg>LiftHarrier</h1><p>Better experiments start with better hypotheses.</p><p class="hx-intro">Turn a structured brief into testable proposals with a control, variant, rationale, measurement plan and guardrails.</p></div>
+</div>
+<noscript><p class="hx-message">LiftHarrier needs JavaScript. The form below does nothing without it.</p></noscript>
+<div class="hx-tool">
+<section class="hx-controls no-print" aria-labelledby="briefTitle">
+<h2 id="briefTitle">Experiment brief</h2>
+<form id="brief">
+<div class="hx-field"><label for="context">Page type</label><select id="context"><option value="ecommerce">E-commerce product page</option><option value="saas">SaaS landing page</option><option value="content">Content page</option></select></div>
+<div class="hx-field"><label for="goal">Primary goal</label><select id="goal"><option value="conversion">Conversion rate</option><option value="engagement">Engagement rate</option><option value="lead">Lead completion rate</option></select></div>
+<div class="hx-field"><label for="friction">Suspected friction</label><select id="friction"><option value="clarity">Unclear primary call to action</option><option value="trust">Insufficient reassurance</option><option value="effort">High interaction effort</option></select></div>
+<div class="hx-field"><label for="evidence">Evidence you already have</label><select id="evidence" aria-describedby="evidenceHelp"><option value="none">No evidence yet</option><option value="qualitative">Qualitative evidence (interviews, usability review)</option><option value="analytics">Analytics evidence</option><option value="prior-test">Earlier experiment</option></select><p id="evidenceHelp" class="hx-note">This changes the suggested next step. LiftHarrier does not see or check the evidence.</p></div>
+<fieldset id="details" aria-describedby="detailsHelp"><legend>Your situation (optional)</legend><p id="detailsHelp" class="hx-note">Answers choose better-fitting ideas and add an example for a similar page. They are fixed choices, so no page text or company name is needed.</p><div id="detailFields"></div></fieldset>
+<fieldset id="elements" aria-describedby="elementsHelp"><legend>What is on the page?</legend><p id="elementsHelp" class="hx-note">Ideas that need something you mark as missing are left out. LiftHarrier does not check the page.</p><div id="elementFields"></div></fieldset>
+<button id="preview" class="hx-btn" type="button">Show what will be used</button>
+<pre id="previewOutput" role="region" aria-label="What will be used" tabindex="0">Preview the selected brief first.</pre>
+<label class="approval" for="approved"><input id="approved" type="checkbox" disabled> I checked this and approve making drafts from it in my browser.</label>
+<button id="generate" class="hx-btn is-primary hx-wide-btn" type="submit" disabled>Generate draft hypotheses</button>
+</form>
+</section>
+<section class="hx-result" aria-labelledby="resultsTitle">
+<h2 id="resultsTitle" tabindex="-1">Hypotheses</h2>
+<p id="status" class="hx-message" role="status"></p>
+<p class="hx-note">Up to three rule-based candidates for practitioner review; not measured results</p>
+<p id="hint" class="hx-quiet">Your drafts appear here after you approve the brief.</p>
+<p id="fit" class="hx-message"></p>
+<div id="ideas" class="hx-readings"></div>
+<section id="contextNotes" aria-labelledby="contextTitle" hidden><h3 id="contextTitle">Before you build</h3><div id="contextFields"></div></section>
+<div id="keep" class="hx-data hx-sheet"><h3>Measure and share</h3><details id="measurementPlan" hidden><summary>Proposed measurement plan (unverified)</summary><dl id="measurementFields" class="hx-facts"></dl></details><div class="hx-buttons no-print"><button class="hx-btn is-primary" type="button" id="exportReview" disabled>Export review packet</button><button class="hx-btn" type="button" id="export" disabled>Export JSON</button></div><p id="exportStatus" class="hx-message" role="status"></p></div>
+</section>
+</div>
+<section class="hx-foot no-print founder-access" aria-labelledby="founder-access-title"><h2 id="founder-access-title">Access</h2><p>The template generator is free without an account. AI-powered drafts are planned for individually approved accounts only. This page calls no AI model.</p><p><a href="https://ramseyjlewis.com/contact/" target="_blank" rel="noopener">Request Founder Access (opens in a new tab)</a> to contact Ramsey about advanced capabilities across Harrier CX. No invitation provides administrator access.</p></section>
+</main>
+<footer class="page-foot no-print">Harrier CX. Independent tools for digital experience teams.</footer>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>

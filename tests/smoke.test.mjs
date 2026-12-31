@@ -29,6 +29,6 @@ test('preview UI preserves explicit approval and no-network CSP; result renderin
 });
 test('the page calls itself a development preview and claims no practitioner review',()=>{
  const html=readFileSync(new URL('../demo/index.html',import.meta.url),'utf8');
- assert.match(html,/LiftHarrier · Development preview/);assert.match(html,/This development preview uses predefined inputs/);
+ assert.match(html,/<strong>Development preview\.<\/strong> It runs in your browser and builds drafts from fixed choices and templates\. It does not scan webpages or call an AI service\./);
  assert.doesNotMatch(html,/local demonstration|offline demonstration|practitioner[- ](?:validated|approved|reviewed)|(?:validated|reviewed|approved) by/i);
 });

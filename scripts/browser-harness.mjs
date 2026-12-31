@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { once } from 'node:events';
 import { buildPreview } from './build-preview.mjs';
-const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png'};
+const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.png':'image/png', '.txt': 'text/plain; charset=utf-8'};
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 async function eventually(fn,description,ms=8000){
  const deadline=performance.now()+ms;
@@ -101,8 +101,9 @@ export async function runBrowserChecks(checks,build=buildPreview){
   const screenshot=async(name)=>{const data=await api('GET','/screenshot');const bytes=Buffer.from(data,'base64');assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a');assert.ok(bytes.length>1000);captures.set(name+'.png',bytes);};
   // Runs axe-core inside the page through WebDriver. It finds some problems, not all of them,
   // so a pass is not an accessibility certification.
+  // axe-core can't work out the background of text inside a drawing, so the page's own check compares those colors.
   const accessible=async(state)=>{
-   const found=await evaluate(axeSource+';return axe.run(document,{runOnly:arguments[0]}).then(r=>({passes:r.passes.length,problems:[...r.violations,...r.incomplete].map(v=>v.id+": "+v.nodes.map(n=>n.target.join(" ")).join(", "))}));',AXE_TAGS);
+   const found=await evaluate(axeSource+';return axe.run(document,{runOnly:arguments[0]}).then(r=>({passes:r.passes.length,problems:[...r.violations,...r.incomplete.map(v=>v.id==="color-contrast"?{...v,nodes:v.nodes.filter(n=>!document.querySelector(n.target[0])?.matches(".hx-scale text"))}:v).filter(v=>v.nodes.length)].map(v=>v.id+": "+v.nodes.map(n=>n.target.join(" ")).join(", "))}));',AXE_TAGS);
    assert.ok(found.passes>0,'axe-core did not check anything');
    assert.deepEqual(found.problems,[],'Accessibility problems: '+state);
   };

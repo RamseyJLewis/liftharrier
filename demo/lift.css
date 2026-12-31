@@ -1,0 +1,41 @@
+/* LiftHarrier only. Shared parts come from instrument.css and tool.css. */
+/* The brief */
+fieldset{min-width:0;margin:0;padding:0 0 0 var(--space-4);border:0;border-left:2px solid var(--control-line-dark)}
+legend{padding:0;font:600 17px/24px var(--font-sans)}
+fieldset .hx-note{margin-top:var(--space-2)}
+#detailFields,#elementFields{display:grid;gap:var(--space-4);margin-top:var(--space-4)}
+pre{max-height:300px;margin:0;padding:var(--space-4);overflow:auto;border:1px solid var(--line-dark);background:var(--housing-800);font:400 14px/22px var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.approval{display:flex;gap:var(--space-3);align-items:flex-start;min-height:44px;padding:9px 0}
+.approval input{flex:none;width:20px;height:20px;margin:3px 0;accent-color:var(--on-dark)}
+.approval:has(input:disabled){color:var(--on-dark-muted)}
+#generate:disabled{border-color:var(--line-dark);background:var(--housing-800);color:var(--on-dark-muted);cursor:not-allowed}
+
+/* Above the readings */
+#resultsTitle{scroll-margin-top:var(--space-4)}
+#resultsTitle~p{margin-top:var(--space-2);max-width:75ch}
+.hx-result:has(#status:not(:empty)) #hint{display:none}
+#contextNotes{margin-top:var(--space-5);padding:var(--space-5);border:1px solid var(--line-dark);border-radius:var(--radius-control)}
+#contextNotes h3{font:600 17px/24px var(--font-sans)}
+#contextFields>*{max-width:75ch}#contextFields>*+*,#contextFields h4{margin:var(--space-4) 0 0}
+#contextFields h4{font:600 15px/22px var(--font-sans)}
+#contextFields ul{margin-top:var(--space-1);padding-left:20px;font-size:15px;line-height:23px;color:var(--on-dark-muted)}
+
+/* The readings */
+#fit{padding-left:var(--space-3);border-left:3px solid var(--caution-dark)}
+#ideas:empty,#ideas:empty~#keep{display:none}
+#ideas .hx-facts{padding:0!important}#ideas details .hx-facts{padding-bottom:var(--space-5)!important}
+.hx-facts dt{max-width:9rem}
+.example{width:100%;padding:var(--space-4);background:var(--ash-100);display:grid;gap:var(--space-2)}
+.example p{font-weight:500;font-size:15px;line-height:22px}
+#keep h3{font:600 19px/25px var(--font-sans)}
+#keep>*+*{margin-top:var(--space-4)}
+#measurementPlan{border-block:1px solid var(--line-light)}
+#measurementPlan summary{min-height:48px;padding:11px 0;font-weight:500;cursor:pointer}
+.page-foot{padding:var(--space-4) var(--space-5);border-top:1px solid var(--line-dark);font-size:14px;line-height:20px;color:var(--on-dark-muted)}
+.founder-access{display:grid;justify-items:start}.founder-access p{max-width:75ch}.founder-access a{display:inline;padding:0}
+.hx-btn:disabled{cursor:not-allowed}
+
+@media(max-width:760px){.page-foot{padding-inline:var(--space-4)}}
+@media(max-width:480px){.hx-facts{grid-template-columns:1fr;gap:0}.hx-facts dt{max-width:none}.hx-facts dd{margin-bottom:var(--space-2)!important}}
+@media(forced-colors:active){fieldset{border-color:CanvasText}.hx-btn:disabled{color:GrayText;border-color:GrayText}}
+@media print{.example{padding:8px 0}#contextNotes{padding:12px 0;border-width:1px 0}#contextFields ul{color:var(--ink)}.hx-reading summary{break-after:avoid}}

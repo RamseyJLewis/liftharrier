@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; img-src 'self'; font-src data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>LiftHarrier workspace | Harrier CX</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Plan experiments for one page: problems, ideas, backlog and tickets. Unreleased version.">
+<link rel="icon" type="image/png" href="./harrier-icon.png">
+<link rel="stylesheet" href="./instrument.css">
+<link rel="stylesheet" href="./tool.css">
+<link rel="stylesheet" href="./lift.css">
+<link rel="stylesheet" href="./workspace.css">
+</head>
+<body class="hx hx-housing">
+<svg class="hx-symbols" width="0" height="0" aria-hidden="true"><defs>
+<symbol id="harrier-wing-symbol" viewBox="0 0 64 64"><path d="M32 51C27 41 20 34 11 29.5L15.5 20.5C23 24.5 28.5 30 32 37 35.5 30 41 24.5 48.5 20.5L53 29.5C44 34 37 41 32 51Z"/><path d="M9 28.5 13.4 19.6 1.5 14Z"/><path d="M55 28.5 50.6 19.6 62.5 14Z"/></symbol>
+<symbol id="tagharrier-symbol" viewBox="0 0 24 24"><circle cx="7" cy="7" r="4"/><circle cx="17" cy="7" r="4"/><circle cx="7" cy="17" r="4"/><path fill-rule="evenodd" d="M17 13a4 4 0 1 1 0 8 4 4 0 0 1 0-8Zm0 1.8a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4Z"/></symbol>
+<symbol id="signalharrier-symbol" viewBox="0 0 24 24"><path d="M2 4H8.6L13.2 11H16.3A3 3 0 1 1 16.3 13H13.2L8.6 20H2V18H7.5L11.4 12 7.5 6H2Z"/></symbol>
+<symbol id="liftharrier-symbol" viewBox="0 0 24 24"><path d="M2 16H11V19H2ZM13 5H22V8H13ZM11 8.4H13V10.2H11ZM11 12.2H13V14H11Z"/></symbol>
+<symbol id="statharrier-symbol" viewBox="0 0 24 24"><path d="M4 3H6V21H4ZM9 8H11V11H13.4A2.8 2.8 0 0 1 18.6 11H20V8H22V16H20V13H18.6A2.8 2.8 0 0 1 13.4 13H11V16H9Z"/></symbol>
+</defs></svg>
+<a class="hx-skip" href="#main">Skip to content</a>
+<header>
+  <nav class="hx-bar" aria-label="Harrier CX"><a class="hx-home" href="https://harriercx.com/"><svg class="hx-wing" width="34" height="34" aria-hidden="true"><use href="#harrier-wing-symbol"/></svg>Harrier CX<span class="hx-hidden"> home</span></a><ul class="hx-tools">
+    <li><a href="https://harriercx.com/tagharrier.html"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#tagharrier-symbol"/></svg><span>Tag<span class="hx-suffix">Harrier</span></span></a></li>
+    <li><a href="https://signal.harriercx.com/"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#signalharrier-symbol"/></svg><span>Signal<span class="hx-suffix">Harrier</span></span></a></li>
+    <li><span class="hx-here" aria-current="page"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#liftharrier-symbol"/></svg><span>Lift<span class="hx-suffix">Harrier</span></span></span></li>
+    <li><a href="https://stat.harriercx.com/"><svg class="hx-glyph" width="18" height="18" aria-hidden="true"><use href="#statharrier-symbol"/></svg><span>Stat<span class="hx-suffix">Harrier</span></span></a></li>
+  </ul><span class="hx-end"><a href="https://harriercx.com/getting-started.html">Guide</a></span></nav>
+</header>
+<aside class="hx-preview preview-note" aria-label="Status"><strong>Unreleased version.</strong> Everything stays in this browser tab. It reads no webpage and calls no AI service.</aside>
+<main id="main" class="hx-page" tabindex="-1">
+<div class="hx-masthead">
+  <div><h1><svg class="hx-glyph" width="26" height="26" aria-hidden="true"><use href="#liftharrier-symbol"/></svg>LiftHarrier</h1><p>Better experiments start with better hypotheses.</p></div>
+  <div class="hx-views no-print" role="group" aria-label="View"><button type="button" class="hx-btn" data-view="ideas" aria-pressed="true">Ideas</button><button type="button" class="hx-btn" data-view="chat" aria-pressed="false">Your AI chat</button><button type="button" class="hx-btn" data-view="backlog" aria-pressed="false">Backlog (<span id="backlogCount">0</span>)</button></div>
+</div>
+<noscript><p class="hx-message">LiftHarrier needs JavaScript. The form below does nothing without it.</p></noscript>
+<div class="hx-tool" id="work">
+<section class="hx-controls no-print" aria-labelledby="briefTitle">
+<h2 id="briefTitle">Your page</h2>
+<form id="brief" autocomplete="off">
+<div class="hx-field"><label for="context">Page type</label><select id="context"><option value="ecommerce">E-commerce product page</option><option value="saas">SaaS landing page</option><option value="content">Content page</option></select></div>
+<div class="hx-field"><label for="goal">Primary goal</label><select id="goal"><option value="conversion">Conversion rate</option><option value="engagement">Engagement rate</option><option value="lead">Lead completion rate</option></select></div>
+<fieldset aria-describedby="problemsHelp"><legend>What goes wrong on this page?</legend><p id="problemsHelp" class="hx-note">For each problem, say how you know. LiftHarrier does not see or check the evidence.</p><div id="problemFields" class="stack"></div></fieldset>
+<fieldset aria-describedby="factsHelp"><legend>What does the page say? (optional)</legend><p id="factsHelp" class="hx-note">Open the page beside this one and copy its own words. LiftHarrier doesn’t open or check the page. Leave out names of people, contact details, unpublished plans and client data.</p><div id="factFields" class="stack"></div><details class="hx-notes plain"><summary>More wording from the page</summary><div id="moreFactFields" class="stack"></div></details></fieldset>
+<fieldset><legend>Your situation (optional)</legend><div id="situationFields" class="stack"></div></fieldset>
+<fieldset id="elements" hidden aria-describedby="elementsHelp"><legend>What is on the page?</legend><p id="elementsHelp" class="hx-note">Ideas that need something you mark as missing are left out.</p><div id="elementFields" class="stack"></div></fieldset>
+<button class="hx-btn is-primary hx-wide-btn" type="submit">Show ideas</button>
+</form>
+</section>
+<div class="hx-result">
+<section id="ideasView" aria-labelledby="ideasTitle">
+<h2 id="ideasTitle" tabindex="-1">Ideas</h2>
+<p id="status" class="hx-message" role="status"></p>
+<p id="hint" class="hx-quiet">Mark at least one problem, then choose “Show ideas”.</p>
+<div id="ideasBody" hidden><details class="hx-notes plain"><summary>How the ideas are ordered</summary><ol id="orderRules"></ol><p>The order is a starting point. It does not predict which idea will win.</p></details><p id="unanswered" class="hx-message"></p><div id="ideas" class="hx-readings"></div><div id="setAside" hidden><h3 id="setAsideTitle" tabindex="-1">Set aside</h3><p>You said that what these ideas assume isn’t true on your page.</p><ul id="setAsideList" class="set-aside"></ul></div></div>
+</section>
+<section id="chatView" aria-labelledby="chatTitle" hidden>
+<h2 id="chatTitle" tabindex="-1">Use an AI chat you already have</h2>
+<p>LiftHarrier writes a prompt for the page on the left. You paste it into ChatGPT, Claude or another chat, then bring the answer back here to be checked. LiftHarrier contacts no AI service and needs no key.</p>
+<p id="chatStatus" class="hx-message" role="status"></p>
+<h3>1. Check the prompt</h3>
+<p class="hx-note">This is the whole text. Your chat provider receives everything in it and applies its own terms.</p>
+<button class="hx-btn" type="button" id="writePrompt">Write the prompt</button>
+<pre id="prompt" role="region" aria-label="The prompt" tabindex="0">No prompt yet.</pre>
+<label class="approval" for="promptChecked"><input id="promptChecked" type="checkbox" disabled> I read the prompt, and it contains nothing confidential.</label>
+<div class="hx-buttons"><button class="hx-btn" type="button" id="copyPrompt" disabled>Copy prompt</button><button class="hx-btn" type="button" id="savePrompt" disabled>Save as text file</button></div>
+<h3>2. Bring the answer back</h3>
+<div class="hx-field"><label for="assistant">Which chat wrote it? (optional)</label><select id="assistant"></select></div>
+<div class="hx-field"><label for="answer">The complete answer</label><textarea id="answer" rows="8" spellcheck="false" autocomplete="off"></textarea></div>
+<div class="hx-buttons"><button class="hx-btn is-primary" type="button" id="readAnswer">Check the answer</button></div>
+<div id="answerBody" hidden><h3 id="reviewTitle" class="step" tabindex="-1">3. Review the ideas</h3><div id="rejected"></div><div id="personChecks" class="hx-data hx-sheet"><h3>Check every idea yourself</h3><p>The automatic check finds known bad wording and misses most other bad wording. Add an idea only if all of this is true:</p><ul id="personChecksList" class="hx-list"></ul></div><div id="imported" class="hx-readings"></div></div>
+</section>
+</div>
+</div>
+<section id="backlogView" aria-labelledby="backlogTitle" hidden>
+<h2 id="backlogTitle" tabindex="-1">Backlog</h2>
+<p id="backlogStatus" class="hx-message" role="status"></p>
+<p>The backlog is kept only in this tab. Save it to a file to continue later. The file holds your own words, so store it where such notes belong.</p>
+<div class="hx-buttons no-print"><button class="hx-btn is-primary" type="button" id="saveBacklog" disabled>Save backlog</button><button class="hx-btn" type="button" id="exportMarkdown" disabled>Export tickets (Markdown)</button><button class="hx-btn" type="button" id="exportJson" disabled>Export tickets (JSON)</button></div>
+<div class="hx-field open-file no-print"><label for="openBacklog">Open a saved backlog</label><input id="openBacklog" type="file" accept=".json,application/json"></div>
+<p id="backlogEmpty" class="hx-quiet">No ideas yet. Add some from “Ideas” or “Your AI chat”.</p>
+<ol id="items" class="hx-readings"></ol>
+</section>
+</main>
+<footer class="page-foot no-print">Harrier CX. Independent tools for digital experience teams.</footer>
+<script type="module" src="./workspace-app.mjs"></script>
+</body>
+</html>

@@ -112,3 +112,59 @@ In a further set of 30 harmless texts about removing, forbidding or explaining b
 **Decision.** Put the labels, the guide, the reviewer orders and a versioned scoring policy into the digest, and all but the orders into every row ID. Withdraw set 1 and freeze set 2 with the same ideas. Add a release check that reports a finished review and accepted quality separately. Every template that ships must be accepted, and a rejected or revised one has to leave the set or be rewritten and reviewed in a new set.
 
 **Consequence.** One weak template blocks the release until it is removed or rewritten. Any such change means a new review of the whole set, because old scores do not carry over. That is slow, but no result can come from rules that were changed afterwards. The check still cannot tell whether reserve results influenced wording, and it approves nothing.
+
+## LH-019: Context as fixed answers beside the frozen templates
+**Status.** Proposed. Needs independent review.
+
+**Context.** Ramsey found the drafts acceptable but only moderately useful, and expected more from specific input. Free text would allow that, but it could carry client data, and templates cannot use it without a model. The 33 templates belong to frozen scoring set 2, so rewriting them would end that set.
+
+**Decision.** Add five optional questions with fixed answers. Keep the matching rules, examples and checks in `demo/context.mjs`, outside the templates. Where the problem shows outweighs device and arrival. An idea beyond what the team can change is left out. Each example is invented and labeled so. Text from a model or an agent gets no example and is never said to fit. The prompt gains the same fixed labels (version 6), and paid providers stay rejected.
+
+**After ChatGPT's source review of `007a271`.** Every template now has a listed level of change, in four steps from editing existing text to changing how the page works, and an unknown template is an error. What to watch is written for each goal or left empty. An idea that does not act on the stated problem is called an alternative starting point. For text from a model or an agent, nobody has checked the stated limit, so each idea says `unverified-needs-human-review`. No text filter tries to judge that. Examples about policies, privacy, security, authorship or advertising show the required information in both versions and ask for the owner's confirmation.
+
+**Consequence.** Drafts differ by situation without new privacy risk, and a brief without answers gives the ideas of set 2. The context layer is unscored: acceptance of set 2 would not cover how ideas are matched, ordered or illustrated, so a release needs a separate review of that. `evaluation.mjs context` writes 13 example briefs for it, apart from the scoring sets. Only nine kinds of offer have examples.
+
+## LH-020: Several problems per page, each with its own evidence
+**Status.** Proposed. Needs independent review.
+
+**Context.** One brief allowed one kind of friction and one evidence level, and gave three ideas. A practitioner looks at one page with several problems and knows more about some than about others.
+
+**Decision.** Let the person mark every problem with its own evidence. Run the existing brief once for each problem and join the results. Order by fixed rules: evidence held, number of problems, fit with devices and arrival, confirmed page elements, then effort. Show the reasons for each idea and no score. The templates, brief schema and draft schema stay as they are.
+
+**Consequence.** Nine to twelve ideas when every problem is marked, each traceable to a template and a problem. The order is a convention, not a forecast, and practitioners haven't judged it.
+
+## LH-021: Short own words, and a backlog that rebuilds its ideas
+**Status.** Proposed. Needs independent review.
+
+**Context.** Fixed answers can't make a ticket ready to build. Free text can carry private data.
+
+**Decision.** Allow three short facts about the page and three short notes for each idea. Refuse contact details, links, long numbers, keys and hidden characters, and ask people to leave out confidential text. Keep everything in the tab and in files that the person saves. A saved file holds answers and choices, and every idea is built again when it is opened.
+
+**Consequence.** A changed file can't put words into LiftHarrier's templates. A new template version may refuse an old file. The checks find common slips, not every private detail.
+
+## LH-022: Bring your own model starts with copy and paste
+**Status.** Proposed. Needs independent review.
+
+**Context.** Ramsey wants people to use the model access they already have. A chat subscription doesn't let another product act for the person.
+
+**Decision.** Offer a prompt that is shown in full and an import that checks the answer. Share one set of rules with the mock gateway. Label imported ideas with their origin, and require the person's own check. Keys, providers and direct calls stay out. See [bring your own model](BYOM-DESIGN.md).
+
+**Consequence.** It works with any chat and costs LiftHarrier nothing. It takes two manual steps, and the wording rules miss most bad text, so the person's check matters.
+
+## LH-023: The page's own words, and a yes or no for each assumption
+**Status.** Proposed. Needs independent review. Changes LH-020 and LH-021.
+
+**Context.** Ideas from templates stay general unless they start from the target page. Each template already names what it assumes about the page.
+
+**Decision.** Ask for the wording that an idea would change or depend on, copied by the person. Copied words prove that their page element exists. Let the person say whether each assumption is true. "Yes" ranks after evidence and before the number of problems. "No" sets the idea aside, where it can be brought back. One fixed list marks button labels that fit almost any button. It gives a reason to look and doesn't change the order. A yes or no holds only for the facts it was given for: changing the page type, goal, copied words or elements drops all of them, and a changed problem drops those that are no longer asked. Saved backlog items keep their own state. The prompt for the person's own AI chat contains the same words and statements.
+
+**Consequence.** Ideas, tickets and prompts quote the page. LiftHarrier still sees nothing itself, and the person's answers can be wrong. The context, backlog, ticket and portable prompt formats move to version 2. Files from version 1 were never released and are refused.
+
+## LH-024: An extension may receive only words that a person selects
+**Status.** Proposed. Needs independent review.
+
+**Context.** A reader that finds headlines or terms by itself has to read the whole page. Five structural answers are safe but change almost nothing.
+
+**Decision.** Use the browser's right-click menu, which hands over the selected text without a script in the page. Refuse form fields and frames. Show the words before they are used. See the [extension design](EXTENSION-DESIGN.md).
+
+**Consequence.** Very few permissions, and the person controls each word. It saves only copying and pasting, so it's worth building only if that turns out to be a real obstacle.
